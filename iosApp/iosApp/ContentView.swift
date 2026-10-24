@@ -131,33 +131,10 @@ struct ContentView: View {
 
     private func openOwnedRoute(_ routeOrLabel: String) {
         let key = routeOrLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Flutter MineController toast-only — never open secondary Compose.
-        let toastOnlyKeys: Set<String> = [
-            "切换门店", "切换店铺", "电子名片", "商务合作", "提醒事项",
-            "邀请好友", "粉丝群", "意见反馈", "帮助中心", "头像",
-            "/mine/business_card", "/mine/invite", "/mine/business", "/mine/cooperation",
-            "/mine/reminders", "/mine/reminder", "/mine/fan_group", "/mine/feedback",
-            // Flutter onFunctionTap undeveloped
-            "短信模板", "店铺收款码", "收款码", "商家海报", "海报",
-            "/mine/sms_templates", "/mine/sms_template",
-            "/mine/shop_qr", "/mine/store_qr",
-            "/mine/poster",
-        ]
-        if toastOnlyKeys.contains(key) || key == "请先登录" {
-            let toast: String
-            switch key {
-            case "/mine/business_card": toast = "电子名片"
-            case "/mine/invite": toast = "邀请好友"
-            case "/mine/business", "/mine/cooperation": toast = "商务合作"
-            case "/mine/reminders", "/mine/reminder": toast = "提醒事项"
-            case "/mine/fan_group": toast = "粉丝群"
-            case "/mine/feedback": toast = "意见反馈"
-            case "短信模板", "/mine/sms_templates", "/mine/sms_template": toast = "短信模板 开发中"
-            case "店铺收款码", "收款码", "/mine/shop_qr", "/mine/store_qr": toast = "店铺收款码 开发中"
-            case "商家海报", "海报", "/mine/poster": toast = "商家海报 开发中"
-            case "请先登录": toast = "请先登录"
-            default: toast = key
-            }
+        // Flutter toast-only entries come from the shared Kotlin SoT
+        // (ProductRouteDispatch.toastOnly*) — no local key list to drift.
+        let toast: String = key == "请先登录" ? "请先登录" : NativeRouteResolver.toast(key)
+        if !toast.isEmpty {
             toastText = toast
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
                 if toastText == toast { toastText = nil }

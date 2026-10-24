@@ -3,6 +3,8 @@
  * Mirrors iosApp NativeFeatureCatalog.swift
  */
 
+import libentry from 'libentry.so';
+
 export interface FeatureRow {
   id: string;
   title: string;
@@ -18,194 +20,27 @@ export interface FeaturePage {
   primaryAction: string;
 }
 
-const LABEL_TO_PATH: Map<string, string> = new Map([
-  ['搜索', '/home/search'],
-  ['全部服务', '/home/all_services'],
-  ['更多', '/home/all_services'],
-  ['投资策略', '/home/strategy'],
-  ['策略', '/home/strategy'],
-  ['学习报告', '/home/learning_report'],
-  ['签到商城', '/home/check_in_mall'],
-  ['积分商城', '/home/check_in_mall'],
-  ['配音', '/home/dubbing_feed'],
-  ['配音首页', '/home/dubbing_feed'],
-  ['热榜', '/home/hot_rank_detail'],
-  ['热配榜', '/home/hot_rank_detail'],
-  ['生活服务', '/home/life_service'],
-  ['直播带货', '/home/live_commerce'],
-  ['直播', '/home/live_commerce'],
-  ['Club', '/home/club'],
-  ['二手车', '/home/used_car'],
-  ['台账', '/home/ledger'],
-  ['公司数据', '/home/ledger'],
-  ['收支', '/home/ledger'],
-  ['数据分析', '/home/data_analytics'],
-  ['竞品分析', '/home/data_analytics'],
-  ['新伙伴待确认', '/home/todo/partner-pending'],
-  ['待跟进客户', '/home/todo/follow-up-customers'],
-  ['售后预约', '/home/todo/after-sales-appointments'],
-  ['订单待审核', '/home/todo/order-pending-review'],
-  ['售后', '/home/after_sales'],
-  ['售后专区', '/home/after_sales'],
-  ['新车跟进', '/home/new_car_follow'],
-  ['新车成交', '/settings/deal_invoice_demo'],
-  ['新车关注', '/home/new_car_follow'],
-  ['销售顾问', '/home/todo/follow-up-customers'],
-  ['AI小石头', '/ai/stream'],
-  ['AI 小石', '/ai/stream'],
-  ['AI小石', '/ai/stream'],
-  ['订单中心', '/mall/orders'],
-  ['营销活动', '/home/check_in_mall'],
-  ['朋友圈营销', '/home/strategy'],
-  ['朋友圈', '/home/strategy'],
-  ['话术库', '/home/strategy'],
-  ['视频号', '/video'],
-  ['素材库', '/video'],
-  ['培训', '/classroom/my_class'],
-  ['扫一扫', '/scan'],
-  ['消息', '/chat'],
-  ['发布动态', '/community/publish'],
-  ['社区发布', '/community/publish'],
-  ['社区搜索', '/community/search'],
-  ['评论', '/community/comment'],
-  ['社区评论', '/community/comment'],
-  ['商城', '/mall'],
-  ['我的钱包', '/wallet'],
-  ['我的课程', '/classroom/my_class'],
-  ['我的订单', '/mall/orders'],
-  ['购车计算器', '/mine/purchase_calculator'],
-  ['小视频', '/video/short'],
-  ['短视频', '/video/short'],
-  ['选买问答', '/mine/http_test'],
-  // Flutter: 短信模板 / 店铺收款码 / 商家海报 → toast 开发中 (Index toastOnly)
-  // Flutter MineController toast-only — do NOT map:
-  // 切换门店/电子名片/商务合作/提醒事项/邀请好友/粉丝群/意见反馈/帮助中心
-  ['收货地址', '/mine/addresses'],
-  ['地址管理', '/mine/addresses'],
-  ['地址', '/mine/addresses'],
-  ['个人资料', '/mine/profile'],
-  ['资料', '/mine/profile'],
-  ['签到日历', '/home/check_in_mall'],
-  ['签到', '/home/check_in_mall'],
-  ['H5 调试', '/web'],
-  ['内嵌网页', '/web'],
-  ['音乐', '/music/list'],
-  ['好友', '/friend'],
-  ['通讯录', '/friend'],
-  ['朋友', '/friend'],
-  ['首页', '/home'],
-  ['聊天', '/chat'],
-  ['社区', '/community'],
-  ['我的', '/mine'],
-  ['设置', '/settings'],
-  ['个性化', '/mine/personalized_settings'],
-  ['会员', '/pay/membership'],
-  ['会员续费', '/pay/membership'],
-  ['门店', '/home/data_analytics'],
-  ['订单中心', '/mall/orders'],
-  ['视频列表', '/video'],
-  ['作品列表', '/video/dubbing/works'],
-  ['关于', '/mine/about'],
-]);
-
-/** Align with DeepLinkRouter.extractPath: `myai://mall/orders` → `/mall/orders`. */
-function stripSchemeToPath(raw: string): string {
-  let candidate = raw.trim();
-  const sep = candidate.indexOf('://');
-  if (sep >= 0) {
-    candidate = candidate.substring(sep + 3);
-    if (!candidate.startsWith('/')) {
-      candidate = `/${candidate}`;
-    }
-  }
-  const q = candidate.indexOf('?');
-  if (q >= 0) {
-    candidate = candidate.substring(0, q);
-  }
-  const hash = candidate.indexOf('#');
-  if (hash >= 0) {
-    candidate = candidate.substring(0, hash);
-  }
-  return candidate;
+/**
+ * Route resolution comes from the shared Kotlin SoT (`ProductRouteDispatch`)
+ * through the `libentry` NAPI bridge — see `docs/routing-architecture.md`.
+ * ArkTS keeps NO label/path mirror of its own: adding a route is a Kotlin-only change.
+ */
+export function resolveNativePath(raw: string): string {
+  return libentry.RoutePaneKey(raw);
 }
 
-export function resolveNativePath(raw: string): string {
-  const key = stripSchemeToPath(raw);
-  if (key.length === 0) {
-    return key;
-  }
-  if (key.startsWith('/')) {
-    if (key.startsWith('/video/short/') || key === '/video/short') {
-      return key === '/video/short' || key.startsWith('/video/short?') ? '/video/short' : key;
-    }
-    if (key.startsWith('/live')) {
-      return '/live';
-    }
-    if (key.startsWith('/friend')) {
-      return '/friend';
-    }
-    if (key.startsWith('/mall/orders')) {
-      return '/mall/orders';
-    }
-    if (key.startsWith('/mall/detail')) {
-      return '/mall/detail';
-    }
-    if (key.startsWith('/mall')) {
-      return '/mall';
-    }
-    if (key.startsWith('/wallet')) {
-      return '/wallet';
-    }
-    if (key.startsWith('/ai')) {
-      return '/ai/stream';
-    }
-    if (key.startsWith('/music')) {
-      return '/music/list';
-    }
-    if (key.startsWith('/classroom/homework') || key.startsWith('/classroom/video') || key.startsWith('/classroom/gift')) {
-    return key;
-  }
-  if (key.startsWith('/classroom')) {
-    return '/classroom/my_class';
-  }
-    if (key.startsWith('/community/publish')) {
-      return '/community/publish';
-    }
-    if (key.startsWith('/community/search')) {
-      return '/community/search';
-    }
-    if (key.startsWith('/community/comment')) {
-      return '/community/comment';
-    }
-    if (key.startsWith('/community/image_preview')) {
-      return '/community/image_preview';
-    }
-    if (key.startsWith('/web') || key.startsWith('http')) {
-      return '/web';
-    }
-    if (key.startsWith('/scan')) {
-      return '/scan';
-    }
-    // Align MineRoutes.canonicalize (KMP ProductRouteDispatch).
-    if (key === '/mine/sms_template') {
-      return '/mine/sms_templates';
-    }
-    if (key === '/mine/store_qr') {
-      return '/mine/shop_qr';
-    }
-    if (key === '/mine/qa' || key === '/mine/buy_qa') {
-      return '/mine/http_test';
-    }
-    if (key === '/mine/business') {
-      return '/mine/cooperation';
-    }
-    if (key === '/mine/reminders') {
-      return '/mine/reminder';
-    }
-    return key;
-  }
-  const mapped = LABEL_TO_PATH.get(key);
-  return mapped !== undefined ? mapped : key;
+/** Owning host: Tab | Home | Mine | Community | Content | Web | Scan | Auth | Toast | Unknown. */
+export function resolveNativeHost(raw: string): string {
+  return libentry.RouteHost(raw);
+}
+
+/** Toast copy when Flutter shows "开发中" instead of opening a page; '' otherwise. */
+export function nativeToastMessage(raw: string): string {
+  return libentry.RouteToast(raw);
+}
+
+export function isToastOnlyRoute(raw: string): boolean {
+  return libentry.RouteIsToastOnly(raw);
 }
 
 function page(id: string, title: string, subtitle: string, rows: FeatureRow[], primaryAction: string): FeaturePage {

@@ -102,7 +102,11 @@ internal object ProductRouteDispatch {
             "friend" -> return target(ContentRoutes.Friend)
             "live" -> return target(ContentRoutes.Live)
             "classroom" -> return target(AppRoutePath.classroomMyClass)
-            "消息" -> return ProductRouteTarget(AppRoutePath.chat, ProductRouteHost.Tab)
+            "消息", "聊天" -> return ProductRouteTarget(AppRoutePath.chat, ProductRouteHost.Tab)
+            // Tab labels — shells previously kept these in their own dictionaries.
+            "首页" -> return ProductRouteTarget(AppRoutePath.home, ProductRouteHost.Tab)
+            "社区" -> return ProductRouteTarget(AppRoutePath.community, ProductRouteHost.Tab)
+            "我的" -> return ProductRouteTarget(AppRoutePath.mine, ProductRouteHost.Tab)
         }
 
         MineRoutes.fromLabel(input)?.let { return target(canonicalizePath(it)) }
@@ -133,6 +137,56 @@ internal object ProductRouteDispatch {
                 p.startsWith("/live") || p.startsWith("/friend") || p.startsWith("/music") ||
                 p.startsWith("/media") -> ProductRouteHost.Content
             else -> ProductRouteHost.Unknown
+        }
+    }
+
+    /**
+     * Domain-level canonical key used by the native shells to pick a pane.
+     *
+     * Collapses detail paths onto their owning pane (`/live/room` → `/live`) while
+     * keeping sub-routes that own a distinct pane. Swift `normalizePath` and ArkTS
+     * `resolveNativePath` were hand-mirrors of this — they now call it instead.
+     */
+    fun nativePaneKey(raw: String): String {
+        val path = resolve(raw)?.path ?: return ""
+        return when {
+            path == "/video/short" || path.startsWith("/video/short?") -> "/video/short"
+            path.startsWith("/live") -> "/live"
+            path.startsWith("/friend") -> "/friend"
+            path.startsWith("/mall/orders") -> "/mall/orders"
+            path.startsWith("/mall/detail") -> "/mall/detail"
+            path.startsWith("/mall") -> "/mall"
+            path.startsWith("/wallet") -> "/wallet"
+            path.startsWith("/ai") -> "/ai/stream"
+            path.startsWith("/music") -> "/music/list"
+            path.startsWith("/classroom/homework") ||
+                path.startsWith("/classroom/video") ||
+                path.startsWith("/classroom/gift") -> path
+            path.startsWith("/classroom") -> "/classroom/my_class"
+            path.startsWith("/community/publish") -> "/community/publish"
+            path.startsWith("/community/search") -> "/community/search"
+            path.startsWith("/community/comment") -> "/community/comment"
+            path.startsWith("/community/image_preview") -> "/community/image_preview"
+            path.startsWith("/web") || path.startsWith("http") -> "/web"
+            path.startsWith("/scan") -> "/scan"
+            else -> path
+        }
+    }
+
+    /**
+     * Owning main tab for a canonical path — **single source** shared by deep-link
+     * parsing and shell dispatch. Complements [hostForPath]: this answers "which tab
+     * owns it", [hostForPath] answers "which host renders it".
+     */
+    fun tabForPath(path: String): MainTab? {
+        val p = canonicalizePath(path)
+        return when {
+            p == AppRoutePath.home || p == AppRoutePath.main || p.startsWith("/home") -> MainTab.Home
+            p == AppRoutePath.chat || p.startsWith("/chat") -> MainTab.Chat
+            p == AppRoutePath.community || p.startsWith("/community") -> MainTab.Community
+            p == AppRoutePath.mine || p.startsWith("/mine") || p.startsWith("/settings") ||
+                p.startsWith("/mall") || p.startsWith("/wallet") || p.startsWith("/pay") -> MainTab.Mine
+            else -> null
         }
     }
 

@@ -55,6 +55,8 @@ fun NativeAndroidApp() {
     var privacyAccepted by remember { mutableStateOf(privacyStore.isAccepted()) }
     val scope = rememberCoroutineScope()
 
+
+
     when (phase) {
         NativePhase.Splash -> NativeSplash {
             phase = if (privacyAccepted) NativePhase.Main else NativePhase.Privacy
@@ -99,7 +101,6 @@ private fun NativeSplash(onFinished: () -> Unit) {
 @Composable
 private fun NativePrivacy(onAccept: () -> Unit) {
     var denied by remember { mutableStateOf(false) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -115,6 +116,7 @@ private fun NativePrivacy(onAccept: () -> Unit) {
             fontSize = DesignTokens.Typography.DisplayMdSp.sp,
             fontWeight = FontWeight.SemiBold,
         )
+
         Spacer(modifier = Modifier.height(DesignTokens.Spacing.Md.dp))
         Text(
             text = if (denied) {

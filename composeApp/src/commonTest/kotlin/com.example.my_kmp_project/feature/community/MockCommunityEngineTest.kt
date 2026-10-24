@@ -39,7 +39,8 @@ class MockCommunityEngineTest {
     fun add_comment_increments_count() {
         val engine = MockCommunityEngine()
         val postId = engine.defaultPostId()
-        val before = engine.posts("latest", pageSize = 1).first { it.id == postId }.commentCount
+        // defaultPostId() follows seed order, not "latest" page-0 sort — look it up in the full page.
+        val before = engine.posts("latest", pageSize = 50).first { it.id == postId }.commentCount
         val added = engine.addComment(postId, "逻辑验收评论")
         assertNotNull(added)
         assertEquals("我", added.nickname)

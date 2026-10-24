@@ -1,138 +1,41 @@
 import SwiftUI
 
-/// Resolves Chinese labels / Flutter RoutePath → native feature id (ADR 0002).
+/// Resolves Chinese labels / Flutter RoutePath -> native pane id (ADR 0002).
+///
+/// Resolution lives in shared Kotlin (`ProductRouteDispatch`) — see
+/// `docs/routing-architecture.md`. Swift keeps NO label/path mirror of its own:
+/// adding a route is a Kotlin-only change.
 enum NativeRouteResolver {
+    /// Canonical, domain-collapsed path the native panes switch on.
     static func resolve(_ raw: String) -> String {
-        let key = stripSchemeToPath(raw.trimmingCharacters(in: .whitespacesAndNewlines))
-        if key.hasPrefix("/") { return normalizePath(key) }
-        return labelToPath[key] ?? key
+        ShellRouteBridgeKt.shellRoutePaneKey(raw: raw)
     }
 
-    /// Full Parity #3/#23: any non-Mine product path uses NativeFeatureHost
-    /// (dedicated page or genericList). Mine / settings / membership stay on the
-    /// Compose Mine island (MineIslandViewController / MineRouteHost).
+    /// Owning host: Tab | Home | Mine | Community | Content | Web | Scan | Auth | Toast | Unknown.
+    static func host(_ raw: String) -> String {
+        ShellRouteBridgeKt.shellRouteHost(raw: raw)
+    }
+
+    /// Toast copy for Flutter "开发中" entries, else empty.
+    static func toast(_ raw: String) -> String {
+        ShellRouteBridgeKt.shellRouteToast(raw: raw)
+    }
+
+    /// Full Parity #3/#23: non-Mine product paths use NativeFeatureHost;
+    /// Mine / settings / membership stay on the Compose Mine island.
     static func hasNativeShellHost(_ raw: String) -> Bool {
         let path = resolve(raw)
-        if path.isEmpty { return false }
+        if path.isEmpty || host(raw) == "Toast" { return false }
+        // Mine island ownership (ADR 0002) — never a native secondary host.
+        if host(raw) == "Mine" { return false }
         // Tab roots / splash handled by ContentView switch — not secondary hosts.
         if path == "/" || path == "/main" || path == "/home" || path == "/chat"
             || path == "/community" || path == "/mine" {
             return false
         }
         if path.hasPrefix("/chat/") { return false } // chat detail stays in Chat tab
-        // Mine island ownership (ADR 0002): not NativeFeatureHost.
-        if path.hasPrefix("/mine") || path.hasPrefix("/settings") { return false }
-        if path == "/pay/membership" || path.hasPrefix("/pay/membership") { return false }
         return true
     }
-
-    /// Align with DeepLinkRouter.extractPath: `myai://mall/orders` → `/mall/orders`.
-    private static func stripSchemeToPath(_ raw: String) -> String {
-        var candidate = raw
-        if let sep = candidate.range(of: "://") {
-            candidate = String(candidate[sep.upperBound...])
-            if !candidate.hasPrefix("/") {
-                candidate = "/" + candidate
-            }
-        }
-        if let q = candidate.firstIndex(of: "?") {
-            candidate = String(candidate[..<q])
-        }
-        if let h = candidate.firstIndex(of: "#") {
-            candidate = String(candidate[..<h])
-        }
-        return candidate
-    }
-
-    private static func normalizePath(_ path: String) -> String {
-        if path == "/video/short" || path.hasPrefix("/video/short?") { return "/video/short" }
-        if path.hasPrefix("/live") { return "/live" }
-        if path.hasPrefix("/friend") { return "/friend" }
-        if path.hasPrefix("/mall/orders") { return "/mall/orders" }
-        if path.hasPrefix("/mall/detail") { return "/mall/detail" }
-        if path.hasPrefix("/mall") { return "/mall" }
-        if path.hasPrefix("/wallet") { return "/wallet" }
-        if path.hasPrefix("/ai") { return "/ai/stream" }
-        if path.hasPrefix("/music") { return "/music/list" }
-        if path.hasPrefix("/classroom/homework") || path.hasPrefix("/classroom/video") || path.hasPrefix("/classroom/gift") {
-            return path
-        }
-        if path.hasPrefix("/classroom") { return "/classroom/my_class" }
-        if path.hasPrefix("/community/publish") { return "/community/publish" }
-        if path.hasPrefix("/community/search") { return "/community/search" }
-        if path.hasPrefix("/community/comment") { return "/community/comment" }
-        if path.hasPrefix("/community/image_preview") { return "/community/image_preview" }
-        if path.hasPrefix("/web") || path.hasPrefix("http") { return "/web" }
-        if path.hasPrefix("/scan") { return "/scan" }
-        // Align MineRoutes.canonicalize (KMP ProductRouteDispatch).
-        switch path {
-        case "/mine/sms_template": return "/mine/sms_templates"
-        case "/mine/store_qr": return "/mine/shop_qr"
-        case "/mine/qa", "/mine/buy_qa": return "/mine/http_test"
-        case "/mine/business": return "/mine/cooperation"
-        case "/mine/reminders": return "/mine/reminder"
-        default: break
-        }
-        return path
-    }
-
-    static let labelToPath: [String: String] = [
-        "搜索": "/home/search",
-        "全部服务": "/home/all_services", "更多": "/home/all_services",
-        "投资策略": "/home/strategy", "策略": "/home/strategy",
-        "学习报告": "/home/learning_report",
-        "签到商城": "/home/check_in_mall", "积分商城": "/home/check_in_mall",
-        "配音": "/home/dubbing_feed", "配音首页": "/home/dubbing_feed",
-        "热榜": "/home/hot_rank_detail", "热配榜": "/home/hot_rank_detail",
-        "生活服务": "/home/life_service",
-        "直播带货": "/home/live_commerce", "直播": "/home/live_commerce",
-        "Club": "/home/club",
-        "二手车": "/home/used_car",
-        "台账": "/home/ledger", "公司数据": "/home/ledger", "收支": "/home/ledger",
-        "数据分析": "/home/data_analytics", "竞品分析": "/home/data_analytics",
-        "新伙伴待确认": "/home/todo/partner-pending",
-        "待跟进客户": "/home/todo/follow-up-customers",
-        "售后预约": "/home/todo/after-sales-appointments",
-        "订单待审核": "/home/todo/order-pending-review",
-        "售后": "/home/after_sales", "售后专区": "/home/after_sales",
-        "新车跟进": "/home/new_car_follow", "新车关注": "/home/new_car_follow",
-        "新车成交": "/settings/deal_invoice_demo",
-        "销售顾问": "/home/todo/follow-up-customers",
-        "AI小石头": "/ai/stream", "AI 小石": "/ai/stream", "AI小石": "/ai/stream",
-        "订单中心": "/mall/orders",
-        "营销活动": "/home/check_in_mall",
-        "朋友圈营销": "/home/strategy", "朋友圈": "/home/strategy", "话术库": "/home/strategy",
-        "视频号": "/video", "素材库": "/video",
-        "培训": "/classroom/my_class",
-        "扫一扫": "/scan",
-        "消息": "/chat",
-        "发布动态": "/community/publish", "社区发布": "/community/publish",
-        "社区搜索": "/community/search",
-        "评论": "/community/comment", "社区评论": "/community/comment",
-        "商城": "/mall",
-        "我的钱包": "/wallet",
-        "我的课程": "/classroom/my_class",
-        "我的订单": "/mall/orders",
-        "购车计算器": "/mine/purchase_calculator",
-        "小视频": "/video/short", "短视频": "/video/short",
-        "选买问答": "/mine/http_test",
-        // Flutter: 短信模板 / 店铺收款码 / 商家海报 → toast 开发中 (ContentView toastOnlyKeys)
-        // Do NOT map those labels to paths that open Compose stubs.
-        // Flutter MineController toast-only — do NOT map:
-        // 商务门店/电子名片/商务合作/提醒事项/邀请好友/粉丝群/意见反馈/帮助中心
-        "收货地址": "/mine/addresses", "地址管理": "/mine/addresses", "地址": "/mine/addresses",
-        "个人资料": "/mine/profile", "资料": "/mine/profile",
-        "签到日历": "/home/check_in_mall", "签到": "/home/check_in_mall",
-        "H5 调试": "/web", "内嵌网页": "/web",
-        "音乐": "/music/list",
-        "好友": "/friend", "通讯录": "/friend", "朋友": "/friend",
-        "首页": "/home", "聊天": "/chat", "社区": "/community", "我的": "/mine",
-        "设置": "/settings", "个性化": "/mine/personalized_settings",
-        "会员": "/pay/membership", "会员续费": "/pay/membership",
-        "关于": "/mine/about",
-        "门店": "/home/data_analytics",
-        "视频列表": "/video", "作品列表": "/video/dubbing/works",
-    ]
 }
 
 struct NativeFeaturePage: Identifiable {

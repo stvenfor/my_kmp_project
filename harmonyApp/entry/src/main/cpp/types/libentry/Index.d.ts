@@ -19,3 +19,11 @@ export const AuthIsLoggedIn: () => boolean
 export const AuthLogout: () => void
 
 export const AudioOnPageHide: () => void
+
+/** Shared route SoT (Kotlin ProductRouteDispatch) — no ArkTS-side label mirror. */
+export const RoutePath: (raw: string) => string
+export const RouteHost: (raw: string) => string
+export const RouteTab: (raw: string) => string
+export const RouteToast: (raw: string) => string
+export const RoutePaneKey: (raw: string) => string
+export const RouteIsToastOnly: (raw: string) => boolean

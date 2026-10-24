@@ -305,6 +305,65 @@ static napi_value NapiAuthLogout(napi_env env, napi_callback_info info) {
     return nullptr;
 }
 
+// ---- Shared route SoT bridge (Kotlin ProductRouteDispatch) ----
+
+extern "C" int KnRoutePath(void* raw, void* buf, int cap);
+extern "C" int KnRouteHost(void* raw, void* buf, int cap);
+extern "C" int KnRouteTab(void* raw, void* buf, int cap);
+extern "C" int KnRouteToast(void* raw, void* buf, int cap);
+extern "C" int KnRoutePaneKey(void* raw, void* buf, int cap);
+extern "C" int KnRouteIsToastOnly(void* raw);
+
+/** Generic `(raw: string) => string` wrapper over a Kotlin copy-out accessor. */
+static napi_value NapiRouteStringGetter(
+    napi_env env,
+    napi_callback_info info,
+    int (*copyFn)(void*, void*, int)) {
+    size_t argc = 1;
+    napi_value args[1] = {nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    char* raw = argc >= 1 ? ReadUtf8Arg(env, args[0]) : nullptr;
+    char buf[1024];
+    buf[0] = '\0';
+    copyFn(raw, buf, (int)sizeof(buf));
+    delete[] raw;
+    napi_value out = nullptr;
+    napi_create_string_utf8(env, buf, NAPI_AUTO_LENGTH, &out);
+    return out;
+}
+
+static napi_value NapiRoutePath(napi_env env, napi_callback_info info) {
+    return NapiRouteStringGetter(env, info, KnRoutePath);
+}
+
+static napi_value NapiRouteHost(napi_env env, napi_callback_info info) {
+    return NapiRouteStringGetter(env, info, KnRouteHost);
+}
+
+static napi_value NapiRouteTab(napi_env env, napi_callback_info info) {
+    return NapiRouteStringGetter(env, info, KnRouteTab);
+}
+
+static napi_value NapiRouteToast(napi_env env, napi_callback_info info) {
+    return NapiRouteStringGetter(env, info, KnRouteToast);
+}
+
+static napi_value NapiRoutePaneKey(napi_env env, napi_callback_info info) {
+    return NapiRouteStringGetter(env, info, KnRoutePaneKey);
+}
+
+static napi_value NapiRouteIsToastOnly(napi_env env, napi_callback_info info) {
+    size_t argc = 1;
+    napi_value args[1] = {nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    char* raw = argc >= 1 ? ReadUtf8Arg(env, args[0]) : nullptr;
+    int toastOnly = KnRouteIsToastOnly(raw);
+    delete[] raw;
+    napi_value out = nullptr;
+    napi_get_boolean(env, toastOnly != 0, &out);
+    return out;
+}
+
 EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports) {
     OH_LOG_INFO(LOG_APP, "libentry Init: register exports then Compose ArkUI bootstrap");
@@ -326,6 +385,12 @@ static napi_value Init(napi_env env, napi_value exports) {
         {"AuthIsLoggedIn", nullptr, NapiAuthIsLoggedIn, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"AuthLogout", nullptr, NapiAuthLogout, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"AudioOnPageHide", nullptr, AudioOnPageHide, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"RoutePath", nullptr, NapiRoutePath, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"RouteHost", nullptr, NapiRouteHost, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"RouteTab", nullptr, NapiRouteTab, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"RouteToast", nullptr, NapiRouteToast, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"RoutePaneKey", nullptr, NapiRoutePaneKey, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"RouteIsToastOnly", nullptr, NapiRouteIsToastOnly, nullptr, nullptr, nullptr, napi_default, nullptr},
     };
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     CallComposeArkUiInit(env, exports);

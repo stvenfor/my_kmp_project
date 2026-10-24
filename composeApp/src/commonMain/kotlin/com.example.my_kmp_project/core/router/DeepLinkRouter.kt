@@ -84,29 +84,15 @@ internal object DeepLinkRouter {
             AppRoutePath.web, "web" ->
                 ParsedDeepLink(rawUri = uri, tab = null, route = AppRoutePath.web)
             else -> {
-                // Secondary product routes (Flutter RoutePath / AppRoutePath)
-                when {
-                    path.startsWith("/home/") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Home, route = path)
-                    path.startsWith("/chat/") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Chat, route = path)
-                    path.startsWith("/community/") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Community, route = path)
-                    path.startsWith("/mall") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Mine, route = path)
-                    path.startsWith("/wallet") || path.startsWith("/pay") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Mine, route = path)
-                    path.startsWith("/settings") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Mine, route = path)
-                    path.startsWith("/mine/") ->
-                        ParsedDeepLink(rawUri = uri, tab = MainTab.Mine, route = path)
-                    path.startsWith("/video") ||
-                        path.startsWith("/music") ||
-                        path.startsWith("/classroom") ||
-                        path.startsWith("/live") ||
-                        path.startsWith("/ai/") ->
-                        ParsedDeepLink(rawUri = uri, tab = null, route = path)
-                    else -> null
+                // Secondary product routes (Flutter RoutePath / AppRoutePath).
+                // Tab ownership + host class come from ProductRouteDispatch — no second
+                // copy of the prefix rules lives here.
+                val tab = ProductRouteDispatch.tabForPath(path)
+                val host = ProductRouteDispatch.hostForPath(path)
+                if (tab == null && host == ProductRouteHost.Unknown) {
+                    null
+                } else {
+                    ParsedDeepLink(rawUri = uri, tab = tab, route = path)
                 }
             }
         }

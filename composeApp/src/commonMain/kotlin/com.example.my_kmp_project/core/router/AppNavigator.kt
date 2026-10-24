@@ -4,7 +4,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * Type-safe routes for the production shell (Spike I).
- * String [AppRoutes] remain for deep-link parsing compatibility.
+ *
+ * **Legacy Shared Compose.** All three product shells navigate with the string
+ * route SoT ([AppRoutePath] + [ProductRouteDispatch]); this sealed graph is only
+ * reachable through the deprecated `MainViewController()` full-app entry.
+ * Delete together with `App()` / `AppShell` / `HomeScreen` / `MineScreen` once
+ * Native-First Cutover retires the legacy CMP app shell
+ * (see `CONTEXT.md` → Legacy Shared Compose).
  */
 internal sealed interface AppRoute {
     data object Splash : AppRoute
@@ -24,8 +30,10 @@ internal sealed interface AppRoute {
 }
 
 /**
- * Shared navigator. Shell binds [onNavigate]; features call [navigate] via [LocalAppNavigator].
+ * Shared navigator — **Legacy Shared Compose** only (see [AppRoute]).
+ * Shell binds [onNavigate]; features call [navigate] via [LocalAppNavigator].
  */
+@Deprecated("Legacy Shared Compose navigator — string routing is the SoT; delete with AppShell after cutover")
 internal class AppNavigator(
     private val onNavigate: (AppRoute) -> Unit,
 ) {

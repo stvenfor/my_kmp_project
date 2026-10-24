@@ -144,3 +144,6 @@ ruvector.db-*
 
 # Local Xcode DerivedData under scratch (never commit)
 .scratch/ios-dd/
+
+# WorkBuddy local workspace memory/logs (machine-local, never commit)
+.workbuddy/
