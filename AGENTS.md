@@ -33,23 +33,38 @@ Loop: `/opsx-propose` → `/opsx-apply` → experts (`@software-architect` / `@s
 
 | Path | Role |
 |------|------|
-| `composeApp/` | Main KMP module: features + Mine island CMP + platform actuals + 3 platform entries |
-| `composeApp/src/commonMain/.../core/` | router (`AppRoute`/`DeepLinkRouter`), platform expect APIs, design, ui |
-| `composeApp/src/commonMain/.../feature/` | product features (home/mine/shell/…) — shared logic always, pixels only for Mine island |
-| `composeApp/src/androidMain/` | Android actuals + `MainActivity` + **`nativeshell/` Jetpack Compose shell** |
-| `composeApp/src/iosMain/` | iOS actuals + **`MainViewController.kt` interop surface** |
-| `composeApp/src/ohosMain/` | OHOS actuals + **`MainArkUIViewController.kt` `@CName` exports** + cinterop (resource, avplayer) |
-| `composeApp/src/{chartsVicoMain,imageCoilMain,uuidCpfMain}/` | Intermediate source sets (see Placement) |
-| `core/network/` | Ktor ApiClient, BFF envelope, `NetworkJson`, per-target HttpClient factories |
-| `core/account/` | `AccountFacade`, session/privacy stores (`accountSettingsMain` for Android+iOS; posix file on OHOS) |
-| `core/design/` | `DesignTokens` — single token source (+ SoT test) |
-| `ohosAggregate/` | Placeholder for future OHOS fat-link entry (see `docs/architecture/ohos-aggregate.md`) |
-| `iosApp/` | SwiftUI shell: `ContentView` tabs, native auth/tab roots, native feature catalog; embeds `ComposeApp` framework |
-| `harmonyApp/` | ArkTS shell: `pages/Index.ets`, native panes, auth; hosts `libkn.so` via `libentry.so` NAPI |
+| `core/{base,network,router,account,design,platform,ui,analytics,storage,database,audio}/` | ④ horizontal commons — 11 real Gradle modules (`:core:*`); `audio` 只承载 OHOS AVPlayer/AVSession cinterop（无 Compose 依赖） |
+| `component/` | ③ vertical ports: pay / push / chat / webview / auth / routing / realtime (`:component`) |
+| `feature/{home,mine,auth,shell,chat,friend,community,media,classroom,commerce,content,live,scan,web,ai,pay,wallet}/` | ② 17 business modules (`:feature:*`) — **no sibling feature deps**, each testable alone |
+| `composeApp/` | ① assembly only: `app/` shell + 三端入口 + RouteHost 分发; **the only binary producer** (iOS framework + OHOS `libkn.so`) |
+| `composeApp/src/commonMain/.../app/` | `AppContainer` / `AppShell` / `DemoApp` / `ShellBootstrap` / `AppCrossFeatureScreens` |
+| `composeApp/src/androidMain/` | `MainActivity` + `nativeshell/` (Jetpack native tabs) |
+| `composeApp/src/iosMain/` | iOS actuals + `MainViewController` |
+| `composeApp/src/ohosMain/` | OHOS actuals + `MainArkUIViewController` + cinterop |
+| `composeApp/src/commonTest/` | App-layer tests only (feature tests live in their module) |
+| `ohosAggregate/` | Placeholder for future OHOS fat-link entry |
+| `iosApp/` | Thin SwiftUI shell hosting the Compose framework |
+| `harmonyApp/` | Thin ArkTS/Harmony shell hosting `libkn.so` |
 | `harmonyApp/entry/src/main/cpp/` | `napi_init.cpp` — NAPI wrapper for Kotlin `@CName` exports |
 | `gradle/libs.versions.toml` | Version catalog (single source of truth) |
 | `local.properties` | Machine-local SDK paths — never commit |
-| `openspec/changes/` | Active changes (adopt-cpf-ktor-ohos, adopt-cpf-coil-image, parity-flutter-to-kmp, …) |
+| `openspec/changes/` | Active changes |
+
+Module wiring lives in the root `build.gradle.kts` `subprojects {}` (targets, android base config,
+coroutines/atomicfu/serialization/kotlin-test). **buildSrc does not work in this environment** —
+`~/.gradle/init.gradle` pins plugin-marker resolution to mirrors that cannot fetch
+`org.gradle.kotlin.kotlin-dsl`. A new module therefore needs: `settings.gradle.kts` include +
+its own `build.gradle.kts` (plugins + `api(projects…)` + `android { namespace }`).
+
+**Intermediate source sets (avoid unsupported OHOS artifacts in `commonMain`):**
+
+| Source set | Used by | Purpose |
+|------------|---------|---------|
+| `networkKtorMain` | android + ios + ohosArm64 | Ktor client (OHOS: CIO; x64 still cinterop) |
+| `accountSettingsMain` (:core:account) | android + ios | `multiplatform-settings` session KV |
+| `chartsVicoMain` (composeApp) | android + ios | Vico charts (`AnalyticsCharts.vico.kt`; OHOS has fallback actual) |
+| `imageCoilMain` | android + ios + ohosArm64 | CPF Coil network images (ohosX64 placeholder) |
+| `uuidCpfMain` | android + ios + ohosArm64 | CPF uuid (ohosX64 stub) |
 
 Package root: `com.example.my_kmp_project`. Maven/plugins resolve from `https://maven.eazytec-cloud.com/nexus/repository/maven-public/` (CPF fork line, `-0.3.0` suffix); treat the catalog as authoritative.
 
@@ -65,16 +80,6 @@ Package root: `com.example.my_kmp_project`. Maven/plugins resolve from `https://
 | UIKit / interop export for Swift | `iosMain` (extend `MainViewController.kt` exports) |
 | ArkUI / N-API / cinterop / `@CName` export | `ohosMain` (+ mirror in `napi_init.cpp` when adding exported symbols) |
 | Shared unit test | `commonTest` |
-
-**Intermediate source sets** — keep dependencies without OHOS artifacts OUT of `commonMain`:
-
-| Source set | Used by | Purpose |
-|------------|---------|---------|
-| `networkKtorMain` (:core:network) | android + ios + ohosArm64 | Ktor client (OHOS: CIO; x64 still cinterop) |
-| `accountSettingsMain` (:core:account) | android + ios | `multiplatform-settings` session KV |
-| `chartsVicoMain` (composeApp) | android + ios | Vico charts (`AnalyticsCharts.vico.kt`; OHOS has fallback actual) |
-| `imageCoilMain` (composeApp) | android + ios + ohosArm64 | CPF Coil network images (ohosX64 = placeholder) |
-| `uuidCpfMain` (composeApp) | android + ios + ohosArm64 | CPF uuid (ohosX64 = stub) |
 
 ### expect/actual rules (mandatory)
 

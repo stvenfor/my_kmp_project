@@ -13,7 +13,7 @@ import { NativeHomeContent } from './NativeHomeContent';
 import { NativeLoginPane } from '../auth/NativeLoginPane';
 import { AuthSession, sharedSessionStore } from '../auth/SessionStore';
 import { PENDING_DEEP_LINK_KEY } from '../entryability/EntryAbility';
-import { featurePageFor, FeatureRow, resolveNativePath, nativePaneIdFor } from './NativeFeatureCatalog';
+import { featurePageFor, FeaturePage, FeatureRow, resolveNativePath, nativePaneIdFor } from './NativeFeatureCatalog';
 import {
   NativeSearchPane,
   NativeAllServicesPane,
@@ -59,10 +59,27 @@ import {
   NativeFeedbackPane,
   NativeProfilePane,
   NativeAddressesPane,
-  NativeDubbingFeedPane,
+  NativeTransliterFeedPane,
   NativeHotRankPane,
   NativeDataAnalyticsPane,
   NativeBusinessCardPane,
+  NativeUsedCarDetailPane,
+  NativeUsedCarCreatePane,
+  NativeLedgerDetailPane,
+  NativeDataAnalyticsDetailPane,
+  NativeNewCarFollowCreatePane,
+  NativeNewCarFollowDetailPane,
+  NativeAfterSalesCreatePane,
+  NativeAfterSalesDetailPane,
+  NativeMallOrderDetailPane,
+  NativeTransliterVideosPane,
+  NativeTransliterVideoDetailPane,
+  NativeTransliterWorksPane,
+  NativeTransliterWorkDetailPane,
+  NativeCommunityConventionPane,
+  NativeLiveRoomPane,
+  NativeMusicNowPlayingPane,
+  NativeVideoHubPane,
 } from './NativeSecondaryPages';
 
 const DOMAIN = 0x0000;
@@ -1052,6 +1069,76 @@ struct Index {
     this.openSecondaryOrNative(route);
   }
 
+  /** Canonical path for the pane currently shown (featurePath may be label/deep-link raw). */
+  private featureRoutePath(): string {
+    return resolveNativePath(this.featurePath);
+  }
+
+  private homeworkDetailTitle(): string {
+    const p = this.featureRoutePath();
+    if (p === '/classroom/homework/detail_teacher') {
+      return '教师作业详情';
+    }
+    if (p === '/classroom/homework/detail_student') {
+      return '学生作业详情';
+    }
+    if (p === '/classroom/homework/transliter') {
+      return '跟读作业';
+    }
+    if (p === '/classroom/homework/review') {
+      return '作业点评';
+    }
+    if (p === '/classroom/video' || p.startsWith('/classroom/video/')) {
+      return '课堂视频';
+    }
+    return '作业详情';
+  }
+
+  private homeworkDetailBody(): string {
+    const p = this.featureRoutePath();
+    if (p === '/classroom/homework/detail_teacher') {
+      return '批改进度 12/30 · 平均分 86';
+    }
+    if (p === '/classroom/homework/detail_student') {
+      return '已提交 · 待批改 · 附件 2';
+    }
+    if (p === '/classroom/homework/transliter') {
+      return '录制入口 stub · 见 media gap';
+    }
+    if (p === '/classroom/homework/review') {
+      return '教师评语：语速适中，注意连读。';
+    }
+    if (p === '/classroom/video' || p.startsWith('/classroom/video/')) {
+      return '播放头 mock · 非 short 链路';
+    }
+    return '待提交';
+  }
+
+  private homeworkDetailAction(): string {
+    if (this.featureRoutePath() === '/classroom/homework/transliter') {
+      return '开始录制';
+    }
+    return '';
+  }
+
+  private todoTitle(): string {
+    return featurePageFor(this.featurePath).title;
+  }
+
+  private todoAction(): string {
+    return featurePageFor(this.featurePath).primaryAction;
+  }
+
+  private todoRows(): string[][] {
+    const page: FeaturePage = featurePageFor(this.featurePath);
+    const out: string[][] = [];
+    for (let i = 0; i < page.rows.length; i++) {
+      const r: FeatureRow = page.rows[i];
+      out.push([r.title, r.detail, r.badge]);
+    }
+    return out;
+  }
+
 
   @Builder
   SplashPane() {
@@ -2037,6 +2124,29 @@ struct Index {
         })
       }
 
+      if (this.nativePane === 'homework_stats') {
+        NativeHomeworkStatsPane({
+          onClose: (): void => { this.nativePane = ''; },
+          onOpen: (p: string): void => {
+            this.nativePane = '';
+            this.openDeferred(p);
+          },
+        })
+      }
+
+      if (this.nativePane === 'homework_detail') {
+        NativeHomeworkDetailPane({
+          titleText: this.homeworkDetailTitle(),
+          detail: this.homeworkDetailBody(),
+          action: this.homeworkDetailAction(),
+          onClose: (): void => { this.nativePane = ''; },
+        })
+      }
+
+      if (this.nativePane === 'gift_claim') {
+        NativeGiftClaimPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+
       if (this.nativePane === 'used_car') {
         NativeUsedCarPane({
           onClose: (): void => { this.nativePane = ''; },
@@ -2134,8 +2244,8 @@ struct Index {
         NativeAddressesPane({ onClose: (): void => { this.nativePane = ''; } })
       }
 
-      if (this.nativePane === 'dubbing') {
-        NativeDubbingFeedPane({
+      if (this.nativePane === 'transliter') {
+        NativeTransliterFeedPane({
           onClose: (): void => { this.nativePane = ''; },
           onOpen: (p: string): void => {
             this.nativePane = '';
@@ -2160,6 +2270,65 @@ struct Index {
 
       if (this.nativePane === 'business_card') {
         NativeBusinessCardPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+
+      // W6.h 子路由专属面板（消除 generic feature 占位，对齐 iOS W5.i.1–15）
+      if (this.nativePane === 'used_car_detail') {
+        NativeUsedCarDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'used_car_create') {
+        NativeUsedCarCreatePane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'ledger_detail') {
+        NativeLedgerDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'data_analytics_detail') {
+        NativeDataAnalyticsDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'new_car_follow_create') {
+        NativeNewCarFollowCreatePane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'new_car_follow_detail') {
+        NativeNewCarFollowDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'after_sales_create') {
+        NativeAfterSalesCreatePane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'after_sales_detail') {
+        NativeAfterSalesDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'mall_orders_detail') {
+        NativeMallOrderDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'transliter_videos') {
+        NativeTransliterVideosPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'transliter_video_detail') {
+        NativeTransliterVideoDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'transliter_works') {
+        NativeTransliterWorksPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'transliter_work_detail') {
+        NativeTransliterWorkDetailPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'community_convention') {
+        NativeCommunityConventionPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'live_room') {
+        NativeLiveRoomPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'music_now_playing') {
+        NativeMusicNowPlayingPane({ onClose: (): void => { this.nativePane = ''; } })
+      }
+      if (this.nativePane === 'video_hub') {
+        NativeVideoHubPane({
+          onClose: (): void => { this.nativePane = ''; },
+          onOpen: (path: string): void => {
+            this.nativePane = '';
+            this.openDeferred(path);
+          }
+        })
       }
 
       if (this.nativePane === 'feature' && this.featurePath.length > 0) {

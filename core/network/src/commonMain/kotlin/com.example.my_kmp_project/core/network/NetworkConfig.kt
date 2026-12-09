@@ -1,5 +1,6 @@
 package com.example.my_kmp_project.core.network
 
+import com.example.my_kmp_project.core.log.AppLog
 import kotlin.concurrent.Volatile
 
 /** Mutable network session config for the demo skeleton. */
@@ -15,8 +16,27 @@ public object NetworkConfig {
     @Volatile
     var baseUrlOverride: String = ""
 
+    /**
+     * 真机局域网后端 host 注入（Flutter `--dart-define=BACKEND_HOST` 等价通道）。
+     * 机器 IP 不入库（[LanHost]）；运行时注入，仅重写 loopback host，不动非 loopback 地址。
+     */
+    @Volatile
+    var backendHostOverride: String = ""
+
+    /** 注入优先；[LanHost.fallback] 恒为空，仅为历史兼容保留。 */
+    val effectiveBackendHost: String
+        get() = backendHostOverride.trim().ifEmpty { LanHost.fallback }
+
     @Volatile
     var accessToken: String = ""
+
+    /** 单设备会话 id；[DemoRequestHeaders.HEADER_SESSION_ID] 逐请求透传。 */
+    @Volatile
+    var sessionId: String = ""
+
+    /** 登录设备 id；[DemoRequestHeaders.HEADER_DEVICE_ID] 逐请求透传。 */
+    @Volatile
+    var deviceId: String = ""
 
     @Volatile
     var clientType: String = "android"
@@ -29,7 +49,17 @@ public object NetworkConfig {
 
     fun effectiveBaseUrl(): String {
         if (buildMode == BuildMode.Release) {
-            return remapBackendLocalhost(DemoApiHosts.PRODUCT.trimEnd('/'))
+            // Release 只允许 https；配成 http（dev/test/staging 默认值）时回落到 prod，
+            // 避免明文流量被 release 包带出去。
+            val configured = DemoApiHosts.forEnvironment(netEnvironment).trimEnd('/')
+            if (!configured.startsWith("https://", ignoreCase = true)) {
+                AppLog.e(
+                    "NetworkConfig",
+                    "release build refuses non-https host ($configured); falling back to PRODUCT",
+                )
+                return remapBackendLocalhost(DemoApiHosts.PRODUCT.trimEnd('/'))
+            }
+            return remapBackendLocalhost(configured)
         }
         val override = baseUrlOverride.trim().trimEnd('/')
         val raw = if (override.isNotEmpty()) {

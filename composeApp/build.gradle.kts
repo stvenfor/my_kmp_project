@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import android.databinding.tool.ext.capitalizeUS
 import java.io.File
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -16,15 +17,54 @@ plugins {
 // GitHub Actions Android CI: ./gradlew ... -PandroidOnly=true (skip iOS/OHOS targets)
 val androidOnly = rootProject.findProperty("androidOnly")?.toString()?.toBoolean() == true
 
-val ohosNativeSysroot: File? = run {
-    val localLines = rootProject.file("local.properties").takeIf { it.exists() }?.readLines().orEmpty()
-    val fromLocal = localLines.firstOrNull { it.startsWith("local.ohos.native=") }
-        ?.substringAfter("=")?.trim()?.let { File(it) }
-    fromLocal
-        ?: System.getenv("OHOS_NATIVE_SYSROOT")?.let { File(it) }
-        ?: File("/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/native/sysroot")
-            .takeIf { it.exists() }
+// ---------------------------------------------------------------------------
+// Release 签名 / 版本号：本机私有配置，不写进仓库。
+//
+// 读取优先级：-P<key>=... > local.properties > 环境变量。
+// local.properties 已被 .gitignore 排除，是推荐的落盘位置；CI 用环境变量注入。
+// 四项签名参数齐全才创建 release signingConfig，缺任何一项时 release 仍可
+// assemble（产出未签名包，与改动前行为一致），不会让本机构建直接失败。
+//
+// 键名：release.storeFile / release.storePassword / release.keyAlias / release.keyPassword
+// 版本：app.versionCode / app.versionName
+// ---------------------------------------------------------------------------
+val privateProperties: Properties = Properties().apply {
+    // 用 providers 读取，配置缓存才会在 local.properties 变化时失效；
+    // 文件不存在（CI）时保持空属性。
+    val localPropertiesFile = rootProject.layout.projectDirectory.file("local.properties")
+    if (localPropertiesFile.asFile.isFile) {
+        val text = providers.fileContents(localPropertiesFile).asText.get()
+        text.reader().use { load(it) }
+    }
 }
+
+fun privateValue(key: String, env: String): String? =
+    (rootProject.findProperty(key) as String?)?.takeIf { it.isNotBlank() }
+        ?: privateProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = privateValue("release.storeFile", "ANDROID_RELEASE_STORE_FILE")
+val releaseStorePasswordValue = privateValue("release.storePassword", "ANDROID_RELEASE_STORE_PASSWORD")
+val releaseKeyAliasValue = privateValue("release.keyAlias", "ANDROID_RELEASE_KEY_ALIAS")
+val releaseKeyPasswordValue = privateValue("release.keyPassword", "ANDROID_RELEASE_KEY_PASSWORD")
+val releaseKeystoreConfigured = listOf(
+    releaseStoreFilePath, releaseStorePasswordValue, releaseKeyAliasValue, releaseKeyPasswordValue,
+).all { it != null }
+
+// 版本默认值统一来自 gradle/app.env.properties（与 :core:network 的 BuildEnvironment 同源）。
+val appEnvProperties: Properties = Properties().apply {
+    val text = providers.fileContents(
+        rootProject.layout.projectDirectory.file("gradle/app.env.properties"),
+    ).asText.get()
+    text.reader().use { load(it) }
+}
+
+val appVersionCode: Int = privateValue("app.versionCode", "APP_VERSION_CODE")?.toIntOrNull()
+    ?: appEnvProperties.getProperty("version.code")?.toIntOrNull()
+    ?: 1
+val appVersionName: String = privateValue("app.versionName", "APP_VERSION_NAME")
+    ?: appEnvProperties.getProperty("version.name")?.takeIf { it.isNotBlank() }
+    ?: "1.0"
 
 kotlin {
     androidTarget {
@@ -63,7 +103,7 @@ kotlin {
                 // libruntime.so + libstd.so without shipping those SOs, so HAP dlopen fails.
                 // (emitRuntime/emitStdlib also dropped @CName / CAdapter exports in 2.2.21-0.3.0.)
                 // Prefer one self-contained libkn.so with KN runtime linked in.
-                linkerOpts("-lz", "-lavplayer")
+                linkerOpts("-lz", "-lavplayer", "-lohavsession")
                 // net_http only needed when :core:network still uses cinterop (ohosX64 emulator).
                 // ohosArm64 uses CPF Ktor CIO — no -lnet_http.
                 if (ohosTarget.name == "ohosX64") {
@@ -95,64 +135,50 @@ kotlin {
                     defFile(file("src/ohosMain/cinterop/resource.def"))
                     includeDirs(file("src/ohosMain/cinterop/include"))
                 }
-                val avplayer by cinterops.creating {
-                    defFile(file("src/ohosMain/cinterop/avplayer.def"))
-                    ohosNativeSysroot?.let { sysroot ->
-                        includeDirs(
-                            sysroot.resolve("usr/include"),
-                            sysroot.resolve("usr/include/multimedia/player_framework"),
-                        )
-                    }
-                }
+                // AVPlayer / AVSession cinterop 已下沉到 :core:platform（feature:media 消费其 Kotlin 桥）。
                 // netHttp cinterop moved to :core:network
             }
         }
     }
 
     sourceSets {
-        // Vico charts: Android + iOS only (CPF 无 Vico/KoalaPlot ohos 产物)
-        val chartsVicoMain = sourceSets.create("chartsVicoMain").apply {
-            dependsOn(commonMain.get())
-            dependencies {
-                // Vico 2.3 transitive Compose is stock 1.9.2; project CMP (compose.*) wins via commonMain.
-                implementation(libs.vico.compose)
-            }
-        }
-        // CPF Coil: android + ios + ohosArm64 (no ohosX64 klib — placeholder actual there)
-        val imageCoilMain = sourceSets.create("imageCoilMain").apply {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.coil.compose)
-            }
-        }
-        // CPF uuid: android + ios + ohosArm64 (no ohosX64 klib — stub actual there)
-        val uuidCpfMain = sourceSets.create("uuidCpfMain").apply {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.uuid)
-            }
-        }
-        sourceSets.getByName("androidMain").dependsOn(chartsVicoMain)
-        sourceSets.getByName("androidMain").dependsOn(imageCoilMain)
-        sourceSets.getByName("androidMain").dependsOn(uuidCpfMain)
-
+        // 能力型依赖全部下沉：CPF uuid → :core:base，Coil 网络图 → :core:ui，
+        // CameraX/MLKit 扫码 → :core:platform，Vico 图表 → :feature:home。
+        // :composeApp 只剩 app/ 装配 + 三端入口，所以这里不再创建任何中间 source set。
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.splashscreen)
-            implementation(libs.androidx.lifecycle.viewmodelCompose)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.androidx.collection)
-            implementation(libs.coil.network.okhttp)
-            implementation(libs.androidx.camera.core)
-            implementation(libs.androidx.camera.camera2)
-            implementation(libs.androidx.camera.lifecycle)
-            implementation(libs.androidx.camera.view)
-            implementation(libs.mlkit.barcode.scanning)
         }
         commonMain.dependencies {
+            implementation(projects.component)
             implementation(projects.core.network)
             implementation(projects.core.account)
+            implementation(projects.core.router)
             implementation(projects.core.design)
+            implementation(projects.core.base)
+            implementation(projects.core.analytics)
+            implementation(projects.core.storage)
+            implementation(projects.core.platform)
+            implementation(projects.core.ui)
+            // app/ 是唯一允许看见全部 feature 的装配层；这条列表与 scripts/check-layer-deps.sh
+            // 的「feature 不得互相依赖」配套：跨功能跳转只能在这里接线。
+            implementation(projects.feature.ai)
+            implementation(projects.feature.auth)
+            implementation(projects.feature.chat)
+            implementation(projects.feature.classroom)
+            implementation(projects.feature.commerce)
+            implementation(projects.feature.community)
+            implementation(projects.feature.content)
+            implementation(projects.feature.friend)
+            implementation(projects.feature.home)
+            implementation(projects.feature.live)
+            implementation(projects.feature.media)
+            implementation(projects.feature.mine)
+            implementation(projects.feature.pay)
+            implementation(projects.feature.scan)
+            implementation(projects.feature.shell)
+            implementation(projects.feature.wallet)
+            implementation(projects.feature.web)
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material)
@@ -167,12 +193,6 @@ kotlin {
         if (!androidOnly) {
             val iosMain = sourceSets.create("iosMain").apply {
                 dependsOn(commonMain.get())
-                dependsOn(chartsVicoMain)
-                dependsOn(imageCoilMain)
-                dependsOn(uuidCpfMain)
-            }
-            iosMain.dependencies {
-                implementation(libs.coil.network.ktor3)
             }
             listOf("iosX64Main", "iosArm64Main", "iosSimulatorArm64Main").forEach {
                 sourceSets.getByName(it).dependsOn(iosMain)
@@ -186,11 +206,6 @@ kotlin {
             }
             val ohosArm64Main by getting {
                 dependsOn(ohosMain)
-                dependsOn(imageCoilMain)
-                dependsOn(uuidCpfMain)
-                dependencies {
-                    implementation(libs.coil.network.ktor3)
-                }
             }
             val ohosX64Main by getting {
                 dependsOn(ohosMain)
@@ -214,8 +229,9 @@ android {
         applicationId = "com.example.my_kmp_project"                  
         minSdk = libs.versions.android.minSdk.get().toInt()     
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1                                       
-        versionName = "1.0"
+        // 版本号来自本机私有配置（见文件顶部），默认 1 / "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
     buildFeatures {
         buildConfig = false
@@ -225,9 +241,27 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    signingConfigs {
+        if (releaseKeystoreConfigured) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFilePath!!)
+                storePassword = releaseStorePasswordValue
+                keyAlias = releaseKeyAliasValue
+                keyPassword = releaseKeyPasswordValue
+            }
+        }
+    }
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false     
+            // 未配置 keystore 时为 null → 产出未签名包（与改动前一致），不阻断构建
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            // 不开启 shrinkResources：Compose Multiplatform 资源在 assets 里
+            // 运行时按名字读取，资源收缩可能误删。
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
     compileOptions {
@@ -260,6 +294,15 @@ fun String.capitalizeUS(): String = this.replaceFirstChar {
 }
 
 
+// OHOS rawfile 资源投递清单：composeResources 已经归属各库模块（:core:design 持有全部
+// drawable/font），:composeApp 自己不再有 src/commonMain/composeResources。
+// 生成的 Res 包名 = <rootProject>.<模块名>.generated.resources，harmonyApp 侧按这个目录名
+// 读资源，所以「模块目录」和「包名」必须成对维护；将来 feature 自带资源就往这个表里加一行。
+val harmonyResourceRoots: List<Pair<String, File>> = listOf(
+    "my_kmp_project.core.design.generated.resources" to
+        rootProject.file("core/design/src/commonMain/composeResources"),
+)
+
 // 为不同类型(debug、release)OHOS构建注册Copy任务并发布到Harmony App目录
 // CPF 对齐：真机 arm64 用 publish*BinariesToHarmonyApp；
 // 模拟器 x86_64 用 publish*BinariesToHarmonyAppX64（需 linkDebugSharedOhosX64 成功）。
@@ -277,10 +320,10 @@ if (!androidOnly) {
             from(project.file("build/bin/ohosArm64/${type}Shared/libkn.so")) {
                 into("entry/libs/arm64-v8a/")
             }
-            val composeResourcePackage =
-                "${rootProject.name.lowercase()}.${project.name.lowercase()}.generated.resources"
-            from("src/commonMain/composeResources") {
-                into("entry/src/main/resources/rawfile/composeResources/$composeResourcePackage/")
+            harmonyResourceRoots.forEach { (pkg, dir) ->
+                from(dir) {
+                    into("entry/src/main/resources/rawfile/composeResources/$pkg/")
+                }
             }
         }
 
@@ -298,10 +341,10 @@ if (!androidOnly) {
             from(project.file("build/bin/ohosX64/${type}Shared/libkn.so")) {
                 into("entry/libs/x86_64/")
             }
-            val composeResourcePackage =
-                "${rootProject.name.lowercase()}.${project.name.lowercase()}.generated.resources"
-            from("src/commonMain/composeResources") {
-                into("entry/src/main/resources/rawfile/composeResources/$composeResourcePackage/")
+            harmonyResourceRoots.forEach { (pkg, dir) ->
+                from(dir) {
+                    into("entry/src/main/resources/rawfile/composeResources/$pkg/")
+                }
             }
         }
     }

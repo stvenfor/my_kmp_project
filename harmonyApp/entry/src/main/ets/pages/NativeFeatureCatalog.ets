@@ -103,11 +103,11 @@ export function featurePageFor(pathOrLabel: string): FeaturePage {
         row('1', '洗车券 ×1', '200 积分', '可兑'),
         row('2', '香氛挂件', '500 积分'),
       ], '去签到');
-    case '/home/dubbing_feed':
-      return page(path, '配音', '热门配音素材', [
+    case '/home/transliter_feed':
+      return page(path, '跟读', '热门跟读素材', [
         row('1', '小王子 · 片段 3', '难度初级 · 女声', '热'),
         row('2', '飞屋环游记 · OP', '难度中级 · 男声'),
-      ], '开始配音');
+      ], '开始跟读');
     case '/home/hot_rank_detail':
       return page(path, '热搜榜', 'iHome用户近期热搜内容', [
         row('1', '穿条纹睡衣的...', '热度39274', '1'),
@@ -205,7 +205,7 @@ export function featurePageFor(pathOrLabel: string): FeaturePage {
     case '/classroom/my_class':
       return page(path, '我的课程', '班级与作业', [
         row('1', '产品知识班', '未交作业 2'),
-        row('2', '配音作业', '待批改 1'),
+        row('2', '跟读作业', '待批改 1'),
       ], '进入课堂');
     case '/classroom/homework':
       return page(path, '作业详情', '待提交', [
@@ -303,7 +303,8 @@ export function featurePageFor(pathOrLabel: string): FeaturePage {
 
 /**
  * Full Parity #3/#23: map Flutter path → Index.nativePane id.
- * Mine/settings/membership stay on Compose Mine island host.
+ * M10.A.1.h: classroom homework/gift + the dedicated ArkTS mine panes dispatch here;
+ * any other Mine/settings route stays on the Compose Mine island host.
  * Unknown non-Mine paths use nativePane='feature' (catalog host), never Legacy island.
  */
 export function nativePaneIdFor(pathOrLabel: string): string {
@@ -318,6 +319,42 @@ export function nativePaneIdFor(pathOrLabel: string): string {
   if (path.indexOf('/chat/') === 0) {
     return '';
   }
+  // M10.A.1.h: specific ArkTS mine panes must be dispatched before the /mine catch-all
+  // (mirrors iOS NativeFeatureHost exact-path checks). Canonical forms from resolveNativePath.
+  if (path === '/mine/purchase_calculator') {
+    return 'purchase_calculator';
+  }
+  if (path === '/mine/sms_templates') {
+    return 'sms_template';
+  }
+  if (path === '/mine/shop_qr') {
+    return 'store_qr';
+  }
+  if (path === '/mine/http_test') {
+    return 'qa';
+  }
+  if (path === '/mine/poster') {
+    return 'poster';
+  }
+  if (path === '/mine/cooperation') {
+    return 'business';
+  }
+  if (path === '/mine/reminder') {
+    return 'reminders';
+  }
+  if (path === '/mine/feedback') {
+    return 'feedback';
+  }
+  if (path === '/mine/profile') {
+    return 'profile';
+  }
+  if (path === '/mine/addresses' || path.startsWith('/mine/addresses/')) {
+    return 'addresses';
+  }
+  if (path === '/mine/business_card') {
+    return 'business_card';
+  }
+  // Unmapped mine/settings still stay on Compose Mine island host.
   if (path.startsWith('/mine') || path.startsWith('/settings')) {
     return '';
   }
@@ -339,17 +376,29 @@ export function nativePaneIdFor(pathOrLabel: string): string {
   if (path === '/home/check_in_mall') {
     return 'check_in_mall';
   }
-  if (path === '/home/dubbing_feed') {
-    return 'dubbing';
+  if (path === '/home/transliter_feed') {
+    return 'transliter';
   }
   if (path === '/home/hot_rank_detail') {
     return 'hot_rank';
   }
+  if (path === '/home/used_car/detail') {
+    return 'used_car_detail';
+  }
+  if (path === '/home/used_car/create') {
+    return 'used_car_create';
+  }
   if (path === '/home/used_car' || path.startsWith('/home/used_car/')) {
     return 'used_car';
   }
+  if (path === '/home/ledger/detail') {
+    return 'ledger_detail';
+  }
   if (path === '/home/ledger' || path.startsWith('/home/ledger/')) {
     return 'ledger';
+  }
+  if (path === '/home/data_analytics/detail') {
+    return 'data_analytics_detail';
   }
   if (path === '/home/data_analytics' || path.startsWith('/home/data_analytics/')) {
     return 'data_analytics';
@@ -363,8 +412,20 @@ export function nativePaneIdFor(pathOrLabel: string): string {
   if (path === '/home/club') {
     return 'club';
   }
+  if (path === '/home/after_sales/create') {
+    return 'after_sales_create';
+  }
+  if (path === '/home/after_sales/detail') {
+    return 'after_sales_detail';
+  }
   if (path === '/home/after_sales' || path.startsWith('/home/after_sales/')) {
     return 'after_sales';
+  }
+  if (path === '/home/new_car_follow/create') {
+    return 'new_car_follow_create';
+  }
+  if (path === '/home/new_car_follow/detail') {
+    return 'new_car_follow_detail';
   }
   if (path === '/home/new_car_follow' || path.startsWith('/home/new_car_follow/')) {
     return 'new_car_follow';
@@ -387,11 +448,17 @@ export function nativePaneIdFor(pathOrLabel: string): string {
   if (path === '/friend' || path.startsWith('/friend/')) {
     return 'friend';
   }
+  if (path === '/live/room') {
+    return 'live_room';
+  }
   if (path === '/live' || path.startsWith('/live/')) {
     return 'live';
   }
   if (path === '/mall/detail') {
     return 'mall_detail';
+  }
+  if (path === '/mall/orders/detail') {
+    return 'mall_orders_detail';
   }
   if (path === '/mall/orders') {
     return 'mall_orders';
@@ -411,14 +478,44 @@ export function nativePaneIdFor(pathOrLabel: string): string {
   if (path === '/video/short/help') {
     return 'short_help';
   }
+  if (path === '/video') {
+    return 'video_hub';
+  }
+  if (path.startsWith('/video/transliter/videos/detail')) {
+    return 'transliter_video_detail';
+  }
+  if (path.startsWith('/video/transliter/videos')) {
+    return 'transliter_videos';
+  }
+  if (path.startsWith('/video/transliter/works/detail')) {
+    return 'transliter_work_detail';
+  }
+  if (path.startsWith('/video/transliter/works')) {
+    return 'transliter_works';
+  }
   if (path === '/video/short' || path.startsWith('/video/')) {
     return 'short_video';
   }
   if (path === '/ai/stream' || path.startsWith('/ai/')) {
     return 'ai_stream';
   }
+  if (path === '/music/now_playing') {
+    return 'music_now_playing';
+  }
   if (path.startsWith('/music')) {
     return 'music';
+  }
+  // M10.A.1.h: classroom family — homework stats / homework detail / gift claim panes
+  // (Kotlin AppRoutePath: homework_stats, homework/detail_*, homework/transliter,
+  // homework/review, gift/claim, video/detail; '/classroom/homework' kept for iOS parity).
+  if (path.startsWith('/classroom/gift')) {
+    return 'gift_claim';
+  }
+  if (path.startsWith('/classroom/homework/') || path === '/classroom/video' || path.startsWith('/classroom/video/')) {
+    return 'homework_detail';
+  }
+  if (path === '/classroom/homework' || path === '/classroom/homework_stats') {
+    return 'homework_stats';
   }
   if (path.startsWith('/classroom')) {
     return 'classroom';
@@ -428,6 +525,9 @@ export function nativePaneIdFor(pathOrLabel: string): string {
   }
   if (path === '/scan' || path.startsWith('/scan')) {
     return 'scan';
+  }
+  if (path === '/community/convention') {
+    return 'community_convention';
   }
   // Catalog-backed generic native host (not Legacy SecondaryRouteIsland).
   return 'feature';

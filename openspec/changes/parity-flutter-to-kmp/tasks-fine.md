@@ -1,8 +1,12 @@
+> ## ⚠ 历史账本 — 只用于查漏，不再驱动执行
+>
+> 本文件**已停止作为执行账本**。wave1 起唯一执行账本是 [`sync-flutter-full-parity/tasks-ultra-fine-v2.md`](../sync-flutter-full-parity/tasks-ultra-fine-v2.md)；门禁 `scripts/parity_task_audit.py` 默认只读 v2。本文件与 `tasks-execution.md` 均保留仅供查漏，**不再驱动执行、不再作为勾选或报绿依据**；与 v2 冲突一律以 v2 为准。
+
 # Flutter → KMP 细粒度任务拆分（按模块）
 
 > **更细一版（按 `RoutePath` / UI 区块 / `.a.i.h` 三端）→ [`tasks-ultra-fine.md`](./tasks-ultra-fine.md)**（约 570 一级项，三端展开约 1320；H/I/J 已按 widget/API 展开）。
 >
-> **2026-09-25 起执行权威 → [`tasks-execution.md`](./tasks-execution.md)**（103 路由全覆盖 + Z 收口回检；误标完成已诚实重置）。
+> **执行权威已于 wave1 迁移**（见顶部）：本文与 `tasks-execution.md` 均为历史账本，仅用于查漏；唯一执行账本为 v2。
 
 > SoT：`my_ai_project` · 目标：`my_kmp_project` · ADR 0002  
 > **完成定义**：可点击路径 + 数据契约对齐；MSE 仅作回归信号，不算模块完成。  
@@ -103,7 +107,7 @@
 - [ ] 1.9.3 `home_feature_content_page` 通用内容容器
 - [ ] 1.9.4 `hot_rank_detail_page` 热榜详情
 - [ ] 1.9.5 `check_in_mall_page` 签到商城
-- [ ] 1.9.6 `dubbing_home_page`（若仍挂 Home）入口或迁 video
+- [ ] 1.9.6 `transliter_home_page`（若仍挂 Home）入口或迁 video
 - [ ] 1.9.7 以上 iOS / Harmony
 
 ### 1.10 Home 验收
@@ -252,7 +256,7 @@
 - [ ] 7.1.1 `video_page` / hub
 - [ ] 7.1.2 `short_video_page` + `short_video_play_page`
 - [ ] 7.1.3 `short_video_publish_page` + `short_video_help_page`
-- [ ] 7.1.4 配音：`dubbing_*` 列表/详情/作品（4 页）
+- [ ] 7.1.4 跟读：`transliter_*` 列表/详情/作品（4 页）
 - [ ] 7.1.5 Home/Mine「小视频」入口接线
 - [ ] 7.1.6 播放器：Android/iOS/OHOS 真 adapter（禁 Stub 验收）
 - [ ] 7.1.7 iOS / Harmony 验收
@@ -262,7 +266,7 @@
 ## 8. Classroom（Flutter 8 pages）— P2
 
 - [ ] 8.1.1 `my_class_list_page`
-- [ ] 8.1.2 作业：学生/教师详情、批改、统计、配音作业
+- [ ] 8.1.2 作业：学生/教师详情、批改、统计、跟读作业
 - [ ] 8.1.3 `claim_gift_card_page`
 - [ ] 8.1.4 `video_detail_page`（课堂）
 - [ ] 8.1.5 Mine「我的课程」接线

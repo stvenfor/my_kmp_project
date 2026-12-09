@@ -17,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +34,14 @@ import androidx.compose.ui.unit.sp
 import com.example.my_kmp_project.app.AppContainer
 import com.example.my_kmp_project.core.account.createPrivacyConsentStore
 import com.example.my_kmp_project.core.design.DemoColors
+import com.example.my_kmp_project.core.design.DemoTheme
 import com.example.my_kmp_project.core.design.DesignTokens
+import com.example.my_kmp_project.core.ui.LocalVideoPositionMemory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import my_kmp_project.composeapp.generated.resources.Res
-import my_kmp_project.composeapp.generated.resources.bg_splash
-import my_kmp_project.composeapp.generated.resources.ic_splash_logo
+import my_kmp_project.core.design.generated.resources.Res
+import my_kmp_project.core.design.generated.resources.bg_splash
+import my_kmp_project.core.design.generated.resources.ic_splash_logo
 import org.jetbrains.compose.resources.painterResource
 
 private enum class NativePhase { Splash, Privacy, Main }
@@ -55,23 +58,27 @@ fun NativeAndroidApp() {
     var privacyAccepted by remember { mutableStateOf(privacyStore.isAccepted()) }
     val scope = rememberCoroutineScope()
 
-
-
-    when (phase) {
-        NativePhase.Splash -> NativeSplash {
-            phase = if (privacyAccepted) NativePhase.Main else NativePhase.Privacy
-        }
-        NativePhase.Privacy -> NativePrivacy(
-            onAccept = {
-                privacyStore.setAccepted(true)
-                privacyAccepted = true
-                scope.launch {
-                    runCatching { AppContainer.get().bridges.push.registerForPush() }
+    DemoTheme {
+        CompositionLocalProvider(
+            LocalVideoPositionMemory provides AppContainer.get().videoPositions,
+        ) {
+            when (phase) {
+                NativePhase.Splash -> NativeSplash {
+                    phase = if (privacyAccepted) NativePhase.Main else NativePhase.Privacy
                 }
-                phase = NativePhase.Main
-            },
-        )
-        NativePhase.Main -> NativeAndroidMain()
+                NativePhase.Privacy -> NativePrivacy(
+                    onAccept = {
+                        privacyStore.setAccepted(true)
+                        privacyAccepted = true
+                        scope.launch {
+                            runCatching { AppContainer.get().bridges.push.registerForPush() }
+                        }
+                        phase = NativePhase.Main
+                    },
+                )
+                NativePhase.Main -> NativeAndroidMain()
+            }
+        }
     }
 }
 

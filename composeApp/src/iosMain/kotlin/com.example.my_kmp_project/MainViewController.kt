@@ -1,11 +1,15 @@
 package com.example.my_kmp_project
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.window.ComposeUIViewController
 import com.example.my_kmp_project.core.network.platformNetworkBootstrap
+import com.example.my_kmp_project.core.ui.LocalVideoPositionMemory
 import com.example.my_kmp_project.core.router.DeepLinkRouter
 import com.example.my_kmp_project.feature.auth.AuthBridge
+import com.example.my_kmp_project.app.ShellBootstrap
+import com.example.my_kmp_project.app.AppContainer
 import com.example.my_kmp_project.feature.mine.MineIsland
-import com.example.my_kmp_project.feature.mine.MineIslandRoute
+import com.example.my_kmp_project.core.router.MineIslandRoute
 import com.example.my_kmp_project.feature.shell.SecondaryRouteIsland
 import platform.UIKit.UIViewController
 
@@ -15,6 +19,7 @@ import platform.UIKit.UIViewController
 @Deprecated("Native SwiftUI shell owns the app; use MineIslandViewController / SecondaryRouteViewController")
 fun MainViewController() = run {
     platformNetworkBootstrap()
+    ShellBootstrap.install()
     ComposeUIViewController { App() }
 }
 
@@ -25,6 +30,7 @@ fun MainViewController() = run {
  */
 fun MineIslandViewController(route: String = "settings"): UIViewController {
     platformNetworkBootstrap()
+    ShellBootstrap.install()
     val key = route.trim()
     val initial = MineIslandRoute.fromPath(key) ?: MineIslandRoute.fromHostKey(key)
     lateinit var controller: UIViewController
@@ -34,6 +40,7 @@ fun MineIslandViewController(route: String = "settings"): UIViewController {
             onRequestClose = {
                 controller.dismissViewControllerAnimated(true, completion = null)
             },
+            api = AppContainer.get().network.api(),
         )
     }
     return controller
@@ -47,14 +54,19 @@ fun MineIslandViewController(route: String = "settings"): UIViewController {
  */
 fun SecondaryRouteViewController(routeOrLabel: String): UIViewController {
     platformNetworkBootstrap()
+    ShellBootstrap.install()
     lateinit var controller: UIViewController
     controller = ComposeUIViewController {
-        SecondaryRouteIsland(
-            initialRoute = routeOrLabel,
-            onRequestClose = {
-                controller.dismissViewControllerAnimated(true, completion = null)
-            },
-        )
+        CompositionLocalProvider(
+            LocalVideoPositionMemory provides AppContainer.get().videoPositions,
+        ) {
+            SecondaryRouteIsland(
+                initialRoute = routeOrLabel,
+                onRequestClose = {
+                    controller.dismissViewControllerAnimated(true, completion = null)
+                },
+            )
+        }
     }
     return controller
 }
@@ -68,6 +80,8 @@ fun AcceptDeepLinkFromIos(uri: String): String? {
 /** Ensure network + account stores are ready before Swift auth calls. */
 private fun ensureIosAuthReady() {
     platformNetworkBootstrap()
+    // 幂等：401 静默刷新装机 + 会话水合。
+    ShellBootstrap.install()
 }
 
 fun AuthIsLoggedIn(): Boolean {
