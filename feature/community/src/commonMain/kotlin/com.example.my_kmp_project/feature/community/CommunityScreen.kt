@@ -130,7 +130,7 @@ internal fun HttpUserHit.toUserHit(): CommunityUserHit = CommunityUserHit(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommunityScreen(
-    videoPlayer: (@Composable (url: String?, isPlaying: Boolean, modifier: Modifier, onPlayingChange: (Boolean) -> Unit) -> Unit)? = null,
+    videoPlayer: (@Composable (url: String?, isPlaying: Boolean, modifier: Modifier, onPlayingChange: (Boolean) -> Unit, onBack: () -> Unit) -> Unit)? = null,
 ) {
     var destination by remember { mutableStateOf<String?>(null) }
     val repository = remember { HttpCommunityPostRepository() }

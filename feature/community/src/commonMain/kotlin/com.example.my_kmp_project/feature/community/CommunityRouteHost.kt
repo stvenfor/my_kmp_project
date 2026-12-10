@@ -98,7 +98,7 @@ fun CommunityRouteHost(
     previewUrls: List<String> = emptyList(),
     previewIndex: Int = 0,
     videoUrl: String? = null,
-    videoPlayer: (@Composable (url: String?, isPlaying: Boolean, modifier: Modifier, onPlayingChange: (Boolean) -> Unit) -> Unit)? = null,
+    videoPlayer: (@Composable (url: String?, isPlaying: Boolean, modifier: Modifier, onPlayingChange: (Boolean) -> Unit, onBack: () -> Unit) -> Unit)? = null,
 ) {
     val repository = remember { HttpCommunityPostRepository() }
     val scope = rememberCoroutineScope()
@@ -759,7 +759,7 @@ private fun CommunityImagePreviewScreen(
 @Composable
 private fun CommunityVideoPlayScreen(
     videoUrl: String?,
-    videoPlayer: (@Composable (url: String?, isPlaying: Boolean, modifier: Modifier, onPlayingChange: (Boolean) -> Unit) -> Unit)?,
+    videoPlayer: (@Composable (url: String?, isPlaying: Boolean, modifier: Modifier, onPlayingChange: (Boolean) -> Unit, onBack: () -> Unit) -> Unit)?,
     onBack: () -> Unit,
 ) {
     var isPlaying by remember(videoUrl) { mutableStateOf(false) }
@@ -771,6 +771,7 @@ private fun CommunityVideoPlayScreen(
                 isPlaying,
                 Modifier.fillMaxSize(),
                 { isPlaying = it },
+                onBack,
             )
         } else {
             Box(

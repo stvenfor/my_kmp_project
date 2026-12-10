@@ -71,6 +71,8 @@ fun VideoPlayerHost(
     modifier: Modifier = Modifier,
     title: String? = null,
     onBack: (() -> Unit)? = null,
+    isFullscreen: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null,
 ) {
     val screenScope = rememberVideoScreenScope(url)
     DisposableEffect(screenScope) {
@@ -83,6 +85,8 @@ fun VideoPlayerHost(
         modifier = modifier,
         title = title,
         onBack = onBack,
+        isFullscreen = isFullscreen,
+        onToggleFullscreen = onToggleFullscreen,
         initialPositionMs = screenScope?.resumePositionMs ?: 0L,
         onSnapshot = { snapshot ->
             screenScope?.onSnapshot(snapshot.positionMs, snapshot.durationMs)

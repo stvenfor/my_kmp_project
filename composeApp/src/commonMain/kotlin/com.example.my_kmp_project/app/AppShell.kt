@@ -436,13 +436,14 @@ private fun MainShell() {
                                         },
                                     )
                                     MainTab.Community -> CommunityScreen(
-                                        videoPlayer = { url, playing, modifier, onPlayingChange ->
+                                        videoPlayer = { url, playing, modifier, onPlayingChange, onBack ->
                                             VideoPlayerHost(
                                                 url = url,
                                                 isPlaying = playing,
                                                 onPlayingChange = onPlayingChange,
                                                 title = "社区视频",
                                                 modifier = modifier,
+                                                onBack = onBack,
                                             )
                                         },
                                     )

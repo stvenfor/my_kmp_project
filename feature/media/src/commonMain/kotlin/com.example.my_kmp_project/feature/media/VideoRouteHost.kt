@@ -1,10 +1,14 @@
 package com.example.my_kmp_project.feature.media
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +44,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,11 +60,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -697,6 +703,8 @@ fun SharedVideoPlayer(
     modifier: Modifier = Modifier,
     title: String? = null,
     onBack: (() -> Unit)? = null,
+    isFullscreen: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null,
     initialPositionMs: Long = 0L,
     onSnapshot: (PlaybackSnapshot) -> Unit = {},
 ) {
@@ -943,6 +951,9 @@ fun SharedVideoPlayer(
                 VideoTimeBar(
                     snapshot = snapshot,
                     onSeek = { seekToMs = it },
+                    onBack = onBack,
+                    isFullscreen = isFullscreen,
+                    onToggleFullscreen = onToggleFullscreen,
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
@@ -953,12 +964,15 @@ fun SharedVideoPlayer(
     }
 }
 
-/** 视频时间轴：白色细轨道 + 红色高亮 + 白色 thumb，左右时间戳。 */
+/** 视频时间轴：白色细轨道 + 红色高亮 + 白色 thumb，左右时间戳，下方单独一行按钮。 */
 @Composable
 private fun VideoTimeBar(
     snapshot: PlaybackSnapshot,
     onSeek: (positionMs: Long) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    isFullscreen: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null,
 ) {
     val durationMs = snapshot.durationMs.coerceAtLeast(0L)
     val positionMs = snapshot.positionMs.coerceIn(0L, durationMs)
@@ -978,43 +992,179 @@ private fun VideoTimeBar(
 
     val shownMs = (dragMs ?: positionMs).coerceIn(0L, durationMs)
 
-    Row(
-        modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val thumbSize by animateDpAsState(
+        targetValue = if (dragging) 16.dp else 10.dp,
+        label = "seekThumb",
+    )
+    val trackHeight by animateDpAsState(
+        targetValue = if (dragging) 4.dp else 3.dp,
+        label = "seekTrack",
+    )
+    val accent = Color(0xFFFF4D4F)
+
+    Column(modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = formatPlaybackTime(shownMs),
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.widthIn(min = 40.dp),
+            )
+            SeekBar(
+                positionMs = shownMs,
+                durationMs = durationMs,
+                enabled = canSeek,
+                thumbSize = thumbSize,
+                trackHeight = trackHeight,
+                accent = accent,
+                onDragStart = { dragging = true },
+                onDrag = { dragMs = it },
+                onDragEnd = {
+                    dragging = false
+                    dragMs?.let(onSeek)
+                },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = formatPlaybackTime(durationMs),
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.widthIn(min = 40.dp),
+            )
+        }
+        // 返回 / 全屏单独一行，不与进度条混排。
+        if (onBack != null || onToggleFullscreen != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBack != null) {
+                    PlayerBarAction(text = "返回", onClick = onBack)
+                }
+                if (onToggleFullscreen != null) {
+                    PlayerBarAction(
+                        text = if (isFullscreen) "退出全屏" else "全屏",
+                        onClick = onToggleFullscreen,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 自绘进度条：轨道与进度点共用同一条垂直中线，几何完全受控。
+ * 点击或拖动都会实时回报目标位置（毫秒）。
+ */
+@Composable
+private fun SeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    enabled: Boolean,
+    thumbSize: androidx.compose.ui.unit.Dp,
+    trackHeight: androidx.compose.ui.unit.Dp,
+    accent: Color,
+    onDragStart: () -> Unit,
+    onDrag: (Long) -> Unit,
+    onDragEnd: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val thumbPx = with(density) { thumbSize.toPx() }
+    val trackPx = with(density) { trackHeight.toPx() }
+    val barHeight = 20.dp
+
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(barHeight)
+            .pointerInput(enabled, durationMs) {
+                if (!enabled || durationMs <= 0L) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var current = (down.position.x / size.width * durationMs)
+                        .toLong().coerceIn(0L, durationMs)
+                    onDragStart()
+                    onDrag(current)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        if (!change.pressed) break
+                        val value = (change.position.x / size.width * durationMs)
+                            .toLong().coerceIn(0L, durationMs)
+                        if (value != current) {
+                            current = value
+                            onDrag(value)
+                        }
+                        change.consume()
+                    }
+                    onDragEnd(current)
+                }
+            },
+    ) {
+        val centerY = size.height / 2f
+        val radius = thumbPx / 2f
+        val startX = radius
+        val endX = size.width - radius
+        val span = (endX - startX).coerceAtLeast(1f)
+        val fraction = if (durationMs > 0L) {
+            (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val corner = androidx.compose.ui.geometry.CornerRadius(trackPx / 2f)
+
+        // 未播放轨道
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.28f),
+            topLeft = Offset(startX, centerY - trackPx / 2f),
+            size = Size(span, trackPx),
+            cornerRadius = corner,
+        )
+        // 已播放进度
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(startX, centerY - trackPx / 2f),
+            size = Size(span * fraction, trackPx),
+            cornerRadius = corner,
+        )
+        // 进度点：圆心固定在轨道中线上
+        drawCircle(
+            color = Color.White,
+            radius = radius,
+            center = Offset(startX + span * fraction, centerY),
+        )
+    }
+}
+
+/** 控制层底部的小胶囊按钮（返回 / 全屏），半透明底、白字。 */
+@Composable
+private fun PlayerBarAction(
+    text: String,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Box(
+        Modifier
+            .height(26.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.18f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.32f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = formatPlaybackTime(shownMs),
-            color = Color.White.copy(alpha = 0.85f),
+            text = text,
+            color = Color.White,
             fontSize = 12.sp,
-            modifier = Modifier.widthIn(min = 36.dp),
-        )
-        Slider(
-            value = if (canSeek) shownMs.toFloat() else 0f,
-            onValueChange = {
-                dragging = true
-                dragMs = it.toLong().coerceIn(0L, durationMs)
-            },
-            onValueChangeFinished = {
-                dragging = false
-                dragMs?.let(onSeek)
-            },
-            modifier = Modifier.weight(1f),
-            enabled = canSeek,
-            valueRange = if (canSeek) 0f..durationMs.coerceAtLeast(1L).toFloat() else 0f..1f,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color(0xFFFF4D4F),
-                inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                disabledActiveTrackColor = Color.White.copy(alpha = 0.35f),
-                disabledInactiveTrackColor = Color.White.copy(alpha = 0.2f),
-            ),
-        )
-        Text(
-            text = formatPlaybackTime(durationMs),
-            color = Color.White.copy(alpha = 0.7f),
-            fontSize = 12.sp,
-            modifier = Modifier.widthIn(min = 36.dp),
+            maxLines = 1,
         )
     }
 }

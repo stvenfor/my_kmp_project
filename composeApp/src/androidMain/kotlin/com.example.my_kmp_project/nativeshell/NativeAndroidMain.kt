@@ -1,5 +1,7 @@
 package com.example.my_kmp_project.nativeshell
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +51,7 @@ import com.example.my_kmp_project.core.design.adaptiveWindowClass
 import com.example.my_kmp_project.core.design.DesignTokens
 import com.example.my_kmp_project.core.network.NetworkFacade
 import com.example.my_kmp_project.core.network.TokenExpiredHandler
+import com.example.my_kmp_project.core.platform.AndroidActivityContext
 import com.example.my_kmp_project.core.platform.DefaultWebBridgeHost
 import com.example.my_kmp_project.core.platform.showPlatformToast
 import com.example.my_kmp_project.core.router.AppRoutePath
@@ -624,15 +628,28 @@ internal fun NativeAndroidMain() {
                 previewUrls = communityPreviewUrls,
                 previewIndex = communityPreviewIndex,
                 videoUrl = communityVideoUrl,
-                videoPlayer = { url, playing, modifier, onPlayingChange ->
+                videoPlayer = { url, playing, modifier, onPlayingChange, onBack ->
                     // 播放页临时解锁横屏，离开时恢复；仅播放路由渲染时生效。
                     PlayerLandscapeEffect()
+                    val activity = AndroidActivityContext.currentActivity
+                    val isLandscape =
+                        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                     VideoPlayerHost(
                         url = url,
                         isPlaying = playing,
                         onPlayingChange = onPlayingChange,
                         title = "社区视频",
                         modifier = modifier,
+                        onBack = onBack,
+                        isFullscreen = isLandscape,
+                        // 全屏按钮：横屏 ↔ 竖屏锁定切换（竖屏时仍保留传感器自动旋转能力）。
+                        onToggleFullscreen = {
+                            activity?.requestedOrientation = if (isLandscape) {
+                                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                            } else {
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            }
+                        },
                     )
                 },
             )
