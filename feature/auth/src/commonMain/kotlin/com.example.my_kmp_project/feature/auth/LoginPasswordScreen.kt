@@ -39,6 +39,7 @@ public fun LoginPasswordScreen(
     onOpenRegister: () -> Unit,
     onBack: () -> Unit,
     initialAccount: String = "",
+    onForgotPassword: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var password by remember { mutableStateOf("") }
@@ -47,7 +48,7 @@ public fun LoginPasswordScreen(
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val resolvedAccount = account.trim()
-    val canSubmit = password.length >= 6 && resolvedAccount.isNotBlank() && !loading
+    val canSubmit = password.isNotEmpty() && resolvedAccount.isNotBlank() && !loading
 
     Column(
         modifier = modifier
@@ -124,7 +125,7 @@ public fun LoginPasswordScreen(
                     Column {
                         if (password.isEmpty()) {
                             Text(
-                                text = "至少6位密码",
+                                text = "密码",
                                 color = AuthUiTokens.LabelTertiary,
                                 fontSize = 18.sp,
                             )
@@ -159,7 +160,7 @@ public fun LoginPasswordScreen(
             Spacer(modifier = Modifier.height(20.dp))
             AuthFooterLinks(
                 onRegister = onOpenRegister,
-                onForgotPassword = { error = "请联系管理员重置密码" },
+                onForgotPassword = onForgotPassword,
             )
         }
     }

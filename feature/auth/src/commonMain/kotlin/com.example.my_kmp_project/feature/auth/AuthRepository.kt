@@ -52,12 +52,13 @@ object AuthRepository {
         password: String,
         displayName: String = "",
     ): Result<Unit> {
-        val normalizedEmail = email.trim()
+        val normalizedEmail = email.trim().lowercase()
         if (!AuthValidators.isValidEmail(normalizedEmail)) {
             return Result.failure(IllegalArgumentException("请输入有效的邮箱"))
         }
-        if (password.length < AuthValidators.MIN_PASSWORD_LENGTH) {
-            return Result.failure(IllegalArgumentException("密码至少 6 位"))
+        // 与 Go ValidatePassword 对齐：注册才校验强度，登录不校验（历史短密码仍可登录）。
+        AuthValidators.passwordError(password)?.let {
+            return Result.failure(IllegalArgumentException(it))
         }
         val username = displayName.trim().ifBlank {
             normalizedEmail.substringBefore('@').ifBlank { normalizedEmail }
@@ -131,6 +132,35 @@ object AuthRepository {
     /** 本地登出（互踢 / 会话已废时走这条，对应 Flutter `logout(remote: false)`）。 */
     fun logout() {
         AuthSessionActions.logout()
+    }
+
+    /**
+     * `POST /user/email/verify/resend`：重发验证邮件（SessionAuth 链）。
+     * 服务端限流 3 次/小时；失败若属「会话已废」则顺带清本地会话。
+     */
+    suspend fun resendEmailVerification(): Result<Unit> =
+        AuthDependencies.api.resendEmailVerification().guardSessionGone()
+
+    /** `POST /user/email/verify`：消费邮件 token 完成验证（公开接口，不动本地会话）。 */
+    suspend fun verifyEmail(token: String): Result<Unit> {
+        val value = token.trim()
+        if (value.isEmpty()) {
+            return Result.failure(IllegalArgumentException("验证链接无效或已过期"))
+        }
+        return AuthDependencies.api.verifyEmail(value)
+    }
+
+    /**
+     * `POST /user/password/forgot`：发起找回密码（公开接口，防枚举恒成功）。
+     *
+     * 重置链接由邮件里的 Web 页消费 token 完成，App 内不做 token 输入。
+     */
+    suspend fun forgotPassword(email: String): Result<Unit> {
+        val normalizedEmail = email.trim().lowercase()
+        if (!AuthValidators.isValidEmail(normalizedEmail)) {
+            return Result.failure(IllegalArgumentException("请输入有效的邮箱"))
+        }
+        return AuthDependencies.api.requestPasswordReset(normalizedEmail)
     }
 
     /**

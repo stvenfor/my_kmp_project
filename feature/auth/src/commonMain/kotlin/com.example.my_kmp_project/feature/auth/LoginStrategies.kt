@@ -52,8 +52,9 @@ public class PasswordLoginStrategy(
         if (user.contains('@') && !AuthValidators.isValidEmail(user)) {
             return LoginOutcome.Failure(LoginError.InvalidInput("请输入有效的邮箱"))
         }
-        if (input.password.length < AuthValidators.MIN_PASSWORD_LENGTH) {
-            return LoginOutcome.Failure(LoginError.InvalidInput("密码至少 6 位"))
+        // 登录不校验强度：历史账号可能是加固前的短密码，强度只在注册 / 重置时强制。
+        if (input.password.isEmpty()) {
+            return LoginOutcome.Failure(LoginError.InvalidInput("请输入密码"))
         }
 
         return api.login(

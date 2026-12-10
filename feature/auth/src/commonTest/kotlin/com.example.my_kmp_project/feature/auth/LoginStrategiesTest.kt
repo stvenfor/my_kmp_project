@@ -28,8 +28,9 @@ class LoginStrategiesTest {
         val badEmail = runBlocking { strategy.login(LoginCredentials.Password("bad@email", "123456")) }
         assertEquals("请输入有效的邮箱", (badEmail as LoginOutcome.Failure).error.message)
 
-        val shortPassword = runBlocking { strategy.login(LoginCredentials.Password("a@b.com", "123")) }
-        assertEquals("密码至少 6 位", (shortPassword as LoginOutcome.Failure).error.message)
+        // 登录不校验密码强度（历史短密码仍可登录），只拒绝空密码。
+        val blankPassword = runBlocking { strategy.login(LoginCredentials.Password("a@b.com", "")) }
+        assertEquals("请输入密码", (blankPassword as LoginOutcome.Failure).error.message)
 
         assertTrue(fake.calls.isEmpty())
     }

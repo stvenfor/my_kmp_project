@@ -57,6 +57,7 @@ import com.example.my_kmp_project.app.di.AppBootstrap
 import com.example.my_kmp_project.app.di.AuthModule
 import com.example.my_kmp_project.app.di.LegacyGraph
 import com.example.my_kmp_project.feature.auth.AuthRepository
+import com.example.my_kmp_project.feature.auth.ForgotPasswordScreen
 import com.example.my_kmp_project.component.auth.AuthSessionState
 import com.example.my_kmp_project.feature.auth.LoginOtpScreen
 import com.example.my_kmp_project.feature.auth.LoginPasswordScreen
@@ -98,6 +99,7 @@ private enum class AuthOverlay {
     LoginPassword,
     LoginOtp,
     Register,
+    ForgotPassword,
 }
 
 /**
@@ -393,6 +395,7 @@ private fun MainShell() {
                         AuthOverlay.Login -> LoginScreen(
                             onLoginSuccess = { afterAuthSuccess() },
                             onOpenRegister = { authOverlay = AuthOverlay.Register },
+                            onForgotPassword = { authOverlay = AuthOverlay.ForgotPassword },
                             onBack = {
                                 authOverlay = AuthOverlay.None
                                 AuthGate.clearPending()
@@ -404,6 +407,7 @@ private fun MainShell() {
                             onLoginSuccess = { afterAuthSuccess() },
                             onOpenRegister = { authOverlay = AuthOverlay.Register },
                             onBack = { authOverlay = AuthOverlay.Login },
+                            onForgotPassword = { authOverlay = AuthOverlay.ForgotPassword },
                         )
                         AuthOverlay.LoginOtp -> LoginOtpScreen(
                             onLoginSuccess = { afterAuthSuccess() },
@@ -411,6 +415,9 @@ private fun MainShell() {
                         )
                         AuthOverlay.Register -> RegisterScreen(
                             onRegistered = { afterAuthSuccess() },
+                            onBack = { authOverlay = AuthOverlay.Login },
+                        )
+                        AuthOverlay.ForgotPassword -> ForgotPasswordScreen(
                             onBack = { authOverlay = AuthOverlay.Login },
                         )
                         AuthOverlay.None -> key(tab) {

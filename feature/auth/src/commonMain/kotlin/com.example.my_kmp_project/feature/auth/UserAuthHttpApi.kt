@@ -219,6 +219,57 @@ public class UserAuthHttpApi(
     }
 
     /**
+     * `POST /api/v1/user/email/verify`（公开）：消费邮件 token 完成邮箱验证。
+     *
+     * 邮件里的链接指向 Web 页（Go `LogEmailSender` 的 `/verify-email?token=`），
+     * 因此 App 内通常只用到 [resendEmailVerification]；保留本方法供原生壳/深链复用。
+     */
+    suspend fun verifyEmail(token: String): Result<Unit> = guard {
+        val response = client.postApiOk(
+            path = AuthApiPaths.VERIFY_EMAIL,
+            body = AuthVerifyEmailRequest(token = token),
+        )
+        if (isAuthBusinessSuccess(response.code)) {
+            Result.success(Unit)
+        } else {
+            Result.failure(authFailure(response))
+        }
+    }
+
+    /**
+     * `POST /api/v1/user/email/verify/resend`（SessionAuth 链）：重发验证邮件。
+     * 服务端按用户 3 次/小时限流（10025）。
+     */
+    suspend fun resendEmailVerification(): Result<Unit> = guard {
+        val response = client.postApi<Unit>(
+            path = AuthApiPaths.RESEND_EMAIL_VERIFICATION,
+            body = "",
+            parseData = { },
+        )
+        if (isAuthBusinessSuccess(response.code)) {
+            Result.success(Unit)
+        } else {
+            Result.failure(authFailure(response))
+        }
+    }
+
+    /**
+     * `POST /api/v1/user/password/forgot`（公开）：发起找回密码。
+     * 服务端防枚举恒成功；重置链接由邮件内的 Web 页消费 token 完成。
+     */
+    suspend fun requestPasswordReset(email: String): Result<Unit> = guard {
+        val response = client.postApiOk(
+            path = AuthApiPaths.FORGOT_PASSWORD,
+            body = AuthForgotPasswordRequest(email = email),
+        )
+        if (isAuthBusinessSuccess(response.code)) {
+            Result.success(Unit)
+        } else {
+            Result.failure(authFailure(response))
+        }
+    }
+
+    /**
      * Dart `_requireData` 对等：非成功码 / `data` 缺失 / `token` 空串一律失败，
      * 文案走 [mapAuthFailure]（保留会话由调用方决定）。
      */

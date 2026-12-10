@@ -31,10 +31,22 @@ public object AuthBizCode {
     /** 验证码错误或已失效。 */
     const val INVALID_OTP = 10024
 
+    /** 认证限流（HTTP 429）；客户端应退避，禁止立即重放。 */
+    const val RATE_LIMITED = 10025
+
+    /** 密码强度不足（HTTP 400）。 */
+    const val WEAK_PASSWORD = 10026
+
+    /** 需要先完成邮箱验证（HTTP 403）；保留会话，不清登录态。 */
+    const val EMAIL_UNVERIFIED = 10027
+
+    /** access token 因改密/注销被 token 版本作废（HTTP 401）；直接清会话，不再 refresh。 */
+    const val TOKEN_REVOKED = 10028
+
     const val INTERNAL_ERROR = 50000
 
     fun isForceLogout(code: Int?): Boolean =
-        code == SESSION_REPLACED || code == SESSION_INVALID
+        code == SESSION_REPLACED || code == SESSION_INVALID || code == TOKEN_REVOKED
 
     fun isSessionReplaced(code: Int?): Boolean = code == SESSION_REPLACED
 
@@ -42,6 +54,6 @@ public object AuthBizCode {
     fun isSessionGone(code: Int?): Boolean =
         isForceLogout(code) || code == TOKEN_INVALID
 
-    /** 可尝试静默 refresh（非互踢、非纯密码错）。 */
+    /** 可尝试静默 refresh（非互踢、非纯密码错）。token 版本作废（10028）不可刷新。 */
     fun isTryRefresh(code: Int?): Boolean = code == TOKEN_INVALID
 }

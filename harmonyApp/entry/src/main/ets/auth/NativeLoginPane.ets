@@ -92,12 +92,23 @@ export struct NativeLoginPane {
       return false;
     }
     if (this.showRegister) {
-      return this.email.indexOf('@') >= 0 && this.password.length >= 6 && this.password === this.confirm;
+      return this.email.indexOf('@') >= 0 && this.isStrongPassword(this.password) && this.password === this.confirm;
     }
     if (this.mode === 0) {
-      return this.email.indexOf('@') >= 0 && this.password.length >= 6;
+      // 登录不校验强度：历史短密码仍可登录。
+      return this.email.indexOf('@') >= 0 && this.password.length > 0;
     }
     return this.phone.length === 11 && this.otp.length >= 4;
+  }
+
+  /** 与服务端 ValidatePassword 对齐：≥10 字符、≤72 字符、字母 + 数字或符号。 */
+  private isStrongPassword(value: string): boolean {
+    if (value.length < 10 || value.length > 72) {
+      return false;
+    }
+    const hasLetter = /[A-Za-z]/.test(value);
+    const hasDigitOrSymbol = /[0-9]/.test(value) || /[^A-Za-z0-9\s]/.test(value);
+    return hasLetter && hasDigitOrSymbol;
   }
 
   private submit(): void {

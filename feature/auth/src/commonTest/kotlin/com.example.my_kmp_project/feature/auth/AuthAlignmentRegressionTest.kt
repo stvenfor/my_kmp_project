@@ -120,4 +120,21 @@ class AuthAlignmentRegressionTest {
         assertEquals(setOf("code", "device_id", "platform"), huawei.keys)
         assertEquals("d", huawei.text("device_id"))
     }
+
+    // 5) 认证加固新增端点 / 请求体 ------------------------------------------
+
+    @Test
+    fun hardening_endpoints_keep_backend_paths_and_wire_names() {
+        assertEquals("/api/v1/user/email/verify", AuthApiPaths.VERIFY_EMAIL)
+        assertEquals("/api/v1/user/email/verify/resend", AuthApiPaths.RESEND_EMAIL_VERIFICATION)
+        assertEquals("/api/v1/user/password/forgot", AuthApiPaths.FORGOT_PASSWORD)
+
+        val verify = bodyOf(AuthVerifyEmailRequest(token = "tk"))
+        assertEquals(setOf("token"), verify.keys)
+        assertEquals("tk", verify.text("token"))
+
+        val forgot = bodyOf(AuthForgotPasswordRequest(email = "user@example.com"))
+        assertEquals(setOf("email"), forgot.keys)
+        assertEquals("user@example.com", forgot.text("email"))
+    }
 }

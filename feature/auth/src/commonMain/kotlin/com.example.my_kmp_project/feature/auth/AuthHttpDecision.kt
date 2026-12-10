@@ -5,8 +5,8 @@ package com.example.my_kmp_project.feature.auth
  *
  * | 类别 | 典型条件 | 行为 |
  * |------|----------|------|
- * | [ForceLogout] | 业务码 10021/10022 | 弹窗 → 清会话 → 登录页 |
- * | [TryRefresh] | 10023 / HTTP 401（非互踢） | 静默续期，失败再 forceLogout |
+ * | [ForceLogout] | 业务码 10021/10022/10028 | 弹窗 → 清会话 → 登录页 |
+ * | [TryRefresh] | 10023 / HTTP 401（非互踢、非 token 版本作废） | 静默续期，失败再 forceLogout |
  * | [AccountUnavailable] | HTTP 403 且 message 含「账号不可用」 | 清会话 → 登录页 |
  * | [Forbidden] | 其它 HTTP 403 | **不**登出，业务自行提示无权限 |
  * | [None] | 其它 | 不管会话 |

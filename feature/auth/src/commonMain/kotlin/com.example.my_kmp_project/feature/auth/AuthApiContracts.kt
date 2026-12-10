@@ -38,6 +38,18 @@ public object AuthApiPaths {
 
     /** Go `user_routes.go:26`：`POST /api/v1/user/deactivate`（SessionAuth 链，契约表外扩展）。 */
     const val DEACTIVATE = "/api/v1/user/deactivate"
+
+    /** `POST /api/v1/user/email/verify/resend`（SessionAuth 链）：重发验证邮件。 */
+    const val RESEND_EMAIL_VERIFICATION = "/api/v1/user/email/verify/resend"
+
+    /** `POST /api/v1/user/email/verify`（公开）：消费邮件 token 完成邮箱验证。 */
+    const val VERIFY_EMAIL = "/api/v1/user/email/verify"
+
+    /**
+     * `POST /api/v1/user/password/forgot`：发起找回密码。
+     * 服务端防枚举，邮箱是否存在都回成功；重置链接在邮件里由 Web 页完成。
+     */
+    const val FORGOT_PASSWORD = "/api/v1/user/password/forgot"
 }
 
 /** 契约表 #1 请求体：`{username,password,device_id,platform}` 四键**总发**（`user_auth_api.dart:24-29`）。 */
@@ -91,6 +103,21 @@ public data class AuthHuaweiLoginRequest(
     @SerialName("device_id") val deviceId: String,
     /** 见 [AuthDeviceContext.platform]：body.platform 只能取 android/ios（后端 oneof）。 */
     val platform: String = AuthDeviceContext.platform(),
+)
+
+/**
+ * `POST /user/password/forgot` 请求体：`{email}`（Go `ForgotPasswordRequest`，
+ * `binding:"required,email,max=128"`）。服务端恒返回成功，防账号枚举。
+ */
+@Serializable
+public data class AuthForgotPasswordRequest(
+    val email: String,
+)
+
+/** `POST /user/email/verify` 请求体：`{token}`（Go `VerifyEmailRequest`）。 */
+@Serializable
+public data class AuthVerifyEmailRequest(
+    val token: String,
 )
 
 /**
@@ -343,11 +370,56 @@ public object AuthValidators {
     private val emailRegex =
         Regex("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
 
-    const val MIN_PASSWORD_LENGTH = 6
+    /** 与 Go `usecase.PasswordMinLength` 对齐（按字符计）。 */
+    const val MIN_PASSWORD_LENGTH = 10
+
+    /** bcrypt 只取前 72 字节，超长直接拒绝，避免静默截断。 */
+    const val MAX_PASSWORD_BYTES = 72
+
+    /** 注册 / 重置密码输入框提示（与服务端 10026 文案一致）。 */
+    const val PASSWORD_HINT = "密码至少 10 位，需含字母与数字或符号"
+
+    /** 与 Go `usecase.weakPasswords` 对齐的常见弱口令（小写比较）。 */
+    private val weakPasswords: Set<String> = setOf(
+        "123456", "123456789", "1234567890",
+        "password", "password1", "password123",
+        "qwerty123", "qwertyuiop", "abc123456",
+        "iloveyou", "admin123", "welcome123",
+        "letmein123", "1qaz2wsx3edc", "aa123456789",
+        "123456789a", "passw0rd", "p@ssw0rd",
+        "qazwsxedc", "woaini1314", "a123456789",
+        "123456abc",
+    )
 
     fun isValidEmail(raw: String): Boolean = emailRegex.matches(raw.trim())
 
     fun isValidOtp(raw: String): Boolean = Regex("^\\d{6}$").matches(raw.trim())
+
+    /**
+     * 密码策略（P0 对齐 Go `ValidatePassword`）：≥10 字符、≤72 字节、
+     * 至少一个字母且至少一个数字或符号、非弱口令。
+     *
+     * 只用于注册 / 重置密码；**登录不校验强度**，否则历史短密码用户会被锁死在客户端。
+     *
+     * @return 不满足时的中文提示；`null` 表示通过。
+     */
+    fun passwordError(raw: String): String? {
+        if (raw.length < MIN_PASSWORD_LENGTH) return "密码至少 $MIN_PASSWORD_LENGTH 位"
+        if (raw.encodeToByteArray().size > MAX_PASSWORD_BYTES) return "密码过长（最多 $MAX_PASSWORD_BYTES 字节）"
+        var hasLetter = false
+        var hasDigitOrSymbol = false
+        for (c in raw) {
+            when {
+                c.isLetter() -> hasLetter = true
+                c.isDigit() || (!c.isLetterOrDigit() && !c.isWhitespace()) -> hasDigitOrSymbol = true
+            }
+        }
+        if (!hasLetter || !hasDigitOrSymbol) return "密码需包含字母和数字或符号"
+        if (raw.lowercase() in weakPasswords) return "密码过于简单，请更换"
+        return null
+    }
+
+    fun validatePassword(raw: String): Boolean = passwordError(raw) == null
 }
 
 /**
@@ -393,6 +465,20 @@ public fun mapAuthFailure(
     statusCode: Int? = null,
 ): String {
     val text = message?.trim().orEmpty()
+    // 认证加固后的新码（Go response/common.go）：先于通用 403 / 401 分支判定，
+    // 避免 10027（403 邮箱未验证）被当成普通无权限、10025 被当成未知错误。
+    if (code == AuthBizCode.EMAIL_UNVERIFIED || text.contains("请先完成邮箱验证")) {
+        return AuthFailure.EmailNotVerified().message
+    }
+    if (code == AuthBizCode.RATE_LIMITED || statusCode == 429) {
+        return AuthFailure.OtpRateLimit().message
+    }
+    if (code == AuthBizCode.WEAK_PASSWORD) {
+        return AuthFailure.WeakPassword().message
+    }
+    if (text.contains("账号已锁定")) {
+        return AuthFailure.AccountLocked().message
+    }
     val decision = classifyAuthHttp(
         statusCode = statusCode,
         code = code,
@@ -400,10 +486,11 @@ public fun mapAuthFailure(
     )
     when (decision) {
         AuthHttpDecision.ForceLogout -> {
-            return if (AuthBizCode.isSessionReplaced(code) || text.contains("其他设备登录")) {
-                AuthFailure.SessionReplaced().message
-            } else {
-                AuthFailure.SessionInvalid().message
+            return when {
+                code == AuthBizCode.TOKEN_REVOKED -> AuthFailure.SessionRevoked().message
+                AuthBizCode.isSessionReplaced(code) || text.contains("其他设备登录") ->
+                    AuthFailure.SessionReplaced().message
+                else -> AuthFailure.SessionInvalid().message
             }
         }
         AuthHttpDecision.TryRefresh -> return AuthFailure.SessionCleared().message
@@ -445,7 +532,7 @@ public fun mapAuthFailure(
         return "该邮箱已注册"
     }
     if (text.contains("参数错误") || text.contains("password", ignoreCase = true)) {
-        return "密码至少 6 位"
+        return AuthFailure.WeakPassword().message
     }
     if (text.contains("无法连接 Supabase") ||
         text.contains("Supabase 未配置") ||

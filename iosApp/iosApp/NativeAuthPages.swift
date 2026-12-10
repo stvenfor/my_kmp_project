@@ -20,6 +20,17 @@ enum AuthTokens {
 
 private enum AuthCredentialMode { case email, phone }
 
+/// 与服务端 `ValidatePassword` 对齐：≥10 字符、≤72 字节、字母 + 数字或符号。
+/// 仅用于注册 / 重置；登录不校验强度（历史短密码仍可登录）。
+private func isStrongKmpPassword(_ value: String) -> Bool {
+    guard value.count >= 10, value.utf8.count <= 72 else { return false }
+    let hasLetter = value.rangeOfCharacter(from: .letters) != nil
+    let nonLetter = CharacterSet.decimalDigits
+        .union(.punctuationCharacters)
+        .union(.symbols)
+    return hasLetter && value.rangeOfCharacter(from: nonLetter) != nil
+}
+
 struct NativeLoginView: View {
     var onSuccess: () -> Void
     var onCancel: () -> Void
@@ -47,7 +58,7 @@ struct NativeLoginView: View {
         guard agreedPrivacy, !loading else { return false }
         switch mode {
         case .email:
-            return email.contains("@") && password.count >= 6
+            return email.contains("@") && !password.isEmpty
         case .phone:
             return phone.count == 11 && otp.count >= 4
         }
@@ -357,9 +368,9 @@ struct NativeRegisterView: View {
         guard agreedPrivacy, !loading else { return false }
         switch mode {
         case .email:
-            return email.contains("@") && password.count >= 6 && password == confirm
+            return email.contains("@") && isStrongKmpPassword(password) && password == confirm
         case .phone:
-            return phone.count == 11 && otp.count >= 4 && password.count >= 6
+            return phone.count == 11 && otp.count >= 4 && isStrongKmpPassword(password)
         }
     }
 

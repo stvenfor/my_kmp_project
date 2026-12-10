@@ -120,6 +120,38 @@ object AuthBridge {
         }
     }
 
+    /** 重发邮箱验证邮件（原生壳展示「请验证邮箱」横幅时调用）。 */
+    fun resendEmailVerification(
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        scope.launch {
+            deliver(AuthRepository.resendEmailVerification(), onSuccess, onError)
+        }
+    }
+
+    /** 消费邮件验证 token（深链入口）。 */
+    fun verifyEmail(
+        token: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        scope.launch {
+            deliver(AuthRepository.verifyEmail(token), onSuccess, onError)
+        }
+    }
+
+    /** 发起找回密码（邮件链接在 Web 页完成重置）。 */
+    fun forgotPassword(
+        email: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        scope.launch {
+            deliver(AuthRepository.forgotPassword(email), onSuccess, onError)
+        }
+    }
+
     /**
      * 通用登录入口：原生壳（ArkTS / Swift）拿到的授权码按稳定 method id 交给策略。
      *

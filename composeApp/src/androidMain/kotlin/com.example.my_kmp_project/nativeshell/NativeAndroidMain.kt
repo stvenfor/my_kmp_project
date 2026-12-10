@@ -64,6 +64,7 @@ import com.example.my_kmp_project.component.webview.OfflineWebFixtureUrl
 import com.example.my_kmp_project.core.router.webUrlFromDeepLink
 import com.example.my_kmp_project.component.auth.AuthGate
 import com.example.my_kmp_project.feature.auth.AuthRepository
+import com.example.my_kmp_project.feature.auth.ForgotPasswordScreen
 import com.example.my_kmp_project.feature.auth.LoginOtpScreen
 import com.example.my_kmp_project.feature.auth.LoginPasswordScreen
 import com.example.my_kmp_project.feature.auth.LoginScreen
@@ -733,6 +734,7 @@ internal fun NativeAndroidMain() {
             AuthOverlay.Login -> LoginScreen(
                 onLoginSuccess = { afterAuthSuccess() },
                 onOpenRegister = { authOverlay = AuthOverlay.Register },
+                onForgotPassword = { authOverlay = AuthOverlay.ForgotPassword },
                 controller = AuthModule.loginController(),
                 onBack = {
                     softAuth.dismissGate()
@@ -754,6 +756,7 @@ internal fun NativeAndroidMain() {
                 onLoginSuccess = { afterAuthSuccess() },
                 onOpenRegister = { authOverlay = AuthOverlay.Register },
                 onBack = { authOverlay = AuthOverlay.Login },
+                onForgotPassword = { authOverlay = AuthOverlay.ForgotPassword },
             )
             AuthOverlay.LoginOtp -> LoginOtpScreen(
                 onLoginSuccess = { afterAuthSuccess() },
@@ -761,6 +764,9 @@ internal fun NativeAndroidMain() {
             )
             AuthOverlay.Register -> RegisterScreen(
                 onRegistered = { afterAuthSuccess() },
+                onBack = { authOverlay = AuthOverlay.Login },
+            )
+            AuthOverlay.ForgotPassword -> ForgotPasswordScreen(
                 onBack = { authOverlay = AuthOverlay.Login },
             )
             AuthOverlay.None -> {
@@ -946,7 +952,7 @@ private data class CommentResume(
     val reply: UnifiedCommentController.ReplyContext?,
 )
 
-private enum class AuthOverlay { None, Login, LoginPassword, LoginOtp, Register }
+private enum class AuthOverlay { None, Login, LoginPassword, LoginOtp, Register, ForgotPassword }
 private enum class ShellOverlay {
     None,
     MineIsland,

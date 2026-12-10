@@ -137,7 +137,7 @@ public fun RegisterScreen(
                     AuthFilledField(
                         value = password,
                         onValueChange = { password = it; error = null },
-                        hint = "密码（至少 6 位）",
+                        hint = "密码（至少 10 位，含字母和数字或符号）",
                         keyboardType = KeyboardType.Password,
                         isPassword = true,
                     )
@@ -260,7 +260,7 @@ public fun RegisterScreen(
                     RegisterMode.Email ->
                         AuthValidators.isValidEmail(email) &&
                             password == confirm &&
-                            password.length >= AuthValidators.MIN_PASSWORD_LENGTH &&
+                            AuthValidators.validatePassword(password) &&
                             agreedPrivacy
                     RegisterMode.Phone ->
                         AuthPhoneUtils.isValidChinaMobile(phone) &&
@@ -277,6 +277,11 @@ public fun RegisterScreen(
                         RegisterMode.Email -> {
                             if (password != confirm) {
                                 error = "两次密码不一致"
+                                return@AuthPrimaryButton
+                            }
+                            val policyError = AuthValidators.passwordError(password)
+                            if (policyError != null) {
+                                error = policyError
                                 return@AuthPrimaryButton
                             }
                         }

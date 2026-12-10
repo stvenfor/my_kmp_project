@@ -85,6 +85,14 @@ public object BackendCodes {
     const val TOKEN_INVALID = 10023
     /** CodeInvalidOTP = 10024，短信 / 邮箱验证码错误或过期。 */
     const val INVALID_OTP = 10024
+    /** CodeRateLimited = 10025（HTTP 429），认证限流；客户端退避，禁止立即重放。 */
+    const val RATE_LIMITED = 10025
+    /** CodeWeakPassword = 10026（HTTP 400），密码强度不足。 */
+    const val WEAK_PASSWORD = 10026
+    /** CodeEmailUnverified = 10027（HTTP 403），需先完成邮箱验证。 */
+    const val EMAIL_UNVERIFIED = 10027
+    /** CodeTokenRevoked = 10028（HTTP 401），改密/注销后 token 版本作废。 */
+    const val TOKEN_REVOKED = 10028
     /** CodeInternalError = 50000，内部错误。 */
     const val INTERNAL_ERROR = 50000
 }

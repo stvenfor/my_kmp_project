@@ -102,6 +102,9 @@ public object ApiEnvelopeParser {
             BackendCodes.UNAUTHORIZED,
             BackendCodes.NOT_FOUND,
             BackendCodes.INVALID_OTP,
+            BackendCodes.RATE_LIMITED,
+            BackendCodes.WEAK_PASSWORD,
+            BackendCodes.EMAIL_UNVERIFIED,
             BackendCodes.INTERNAL_ERROR -> {
                 // 普通业务错误：只分类为 Business，既不触发 onTokenExpired（不登出 / 刷新）
                 // 也不触发 onForbidden（无权限）。
@@ -109,8 +112,9 @@ public object ApiEnvelopeParser {
             }
             BackendCodes.SESSION_REPLACED,
             BackendCodes.SESSION_INVALID,
-            BackendCodes.TOKEN_INVALID -> {
-                // 10021 / 10022 / 10023 是会话 / token 码：本层不重复决策，
+            BackendCodes.TOKEN_INVALID,
+            BackendCodes.TOKEN_REVOKED -> {
+                // 10021 / 10022 / 10023 / 10028 是会话 / token 码：本层不重复决策，
                 // 由 feature/auth 的 AuthRefreshingApiClient + classifyAuthHttp 装饰器统一
                 // 判定 ForceLogout / Refresh。显式列出仅为分类完整，不调用任何 handler。
             }

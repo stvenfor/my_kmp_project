@@ -16,8 +16,6 @@ public sealed class AuthFailure(
 
     class EmailAlreadyRegistered : AuthFailure("该邮箱已注册")
 
-    class WeakPassword : AuthFailure("密码至少 6 位")
-
     class SignUpDisabled : AuthFailure("当前未开放注册")
 
     class DatabaseAuth : AuthFailure("用户资料初始化失败，请确认已执行 supabase/migrations SQL")
@@ -30,7 +28,13 @@ public sealed class AuthFailure(
 
     class EmailConfirmationRequired : AuthFailure("注册成功，请查收验证邮件后再登录")
 
-    class OtpRateLimit : AuthFailure("发送过于频繁，请稍后再试")
+    class OtpRateLimit : AuthFailure("操作过于频繁，请稍后再试")
+
+    class WeakPassword : AuthFailure("密码强度不足：至少 10 位，且需包含字母与数字或符号")
+
+    class EmailNotVerified : AuthFailure("请先完成邮箱验证")
+
+    class AccountLocked : AuthFailure("账号已锁定，请稍后再试")
 
     class NetworkAuth : AuthFailure("网络异常，请稍后重试")
 
@@ -47,12 +51,19 @@ public sealed class AuthFailure(
     /** 守卫已清会话并将跳登录页；业务层不得再提示「token 无效」。 */
     class SessionCleared : AuthFailure("登录已失效，请重新登录")
 
+    /** 10028 — token 版本作废（改密 / 注销后）。 */
+    class SessionRevoked : AuthFailure("登录状态已失效，请重新登录")
+
     companion object {
         /** 从业务码映射（Flutter SessionGuardHook.handleIfForceLogout 的 code 推导）。 */
         fun fromBizCode(code: Int?): AuthFailure? = when (code) {
             AuthBizCode.SESSION_REPLACED -> SessionReplaced()
             AuthBizCode.SESSION_INVALID -> SessionInvalid()
             AuthBizCode.TOKEN_INVALID -> SessionCleared()
+            AuthBizCode.TOKEN_REVOKED -> SessionRevoked()
+            AuthBizCode.WEAK_PASSWORD -> WeakPassword()
+            AuthBizCode.EMAIL_UNVERIFIED -> EmailNotVerified()
+            AuthBizCode.RATE_LIMITED -> OtpRateLimit()
             else -> null
         }
     }
@@ -62,4 +73,5 @@ public sealed class AuthFailure(
 public fun AuthFailure?.isSessionGoneFailure(): Boolean =
     this is AuthFailure.SessionReplaced ||
         this is AuthFailure.SessionInvalid ||
-        this is AuthFailure.SessionCleared
+        this is AuthFailure.SessionCleared ||
+        this is AuthFailure.SessionRevoked

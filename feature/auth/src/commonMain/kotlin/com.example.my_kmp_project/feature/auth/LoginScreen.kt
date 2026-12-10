@@ -51,6 +51,7 @@ public fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onOpenRegister: () -> Unit,
     onBack: (() -> Unit)? = null,
+    onForgotPassword: () -> Unit = {},
     modifier: Modifier = Modifier,
     controller: LoginController = AuthRepository.loginController(),
 ) {
@@ -268,7 +269,7 @@ public fun LoginScreen(
                     LoginMode.Email ->
                         passwordAvailable &&
                             email.isNotBlank() &&
-                            password.length >= AuthValidators.MIN_PASSWORD_LENGTH &&
+                            password.isNotEmpty() &&
                             agreedPrivacy
                     LoginMode.Phone ->
                         phoneAvailable &&
@@ -338,7 +339,7 @@ public fun LoginScreen(
             Spacer(modifier = Modifier.height(24.dp))
             AuthFooterLinks(
                 onRegister = onOpenRegister,
-                onForgotPassword = { error = "请联系管理员重置密码" },
+                onForgotPassword = onForgotPassword,
             )
         }
     }

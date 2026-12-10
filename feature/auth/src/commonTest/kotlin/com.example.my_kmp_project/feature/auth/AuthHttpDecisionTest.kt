@@ -167,8 +167,13 @@ class AuthHttpDecisionTest {
         assertEquals("会话无效，请重新登录", AuthFailure.SessionInvalid().message)
         assertEquals("登录已失效，请重新登录", AuthFailure.SessionCleared().message)
         assertEquals("验证码错误或已失效", AuthFailure.InvalidOtp().message)
-        assertEquals("密码至少 6 位", AuthFailure.WeakPassword().message)
+        assertEquals(
+            "密码强度不足：至少 10 位，且需包含字母与数字或符号",
+            AuthFailure.WeakPassword().message,
+        )
         assertEquals("网络异常，请稍后重试", AuthFailure.NetworkAuth().message)
+        assertEquals("请先完成邮箱验证", AuthFailure.EmailNotVerified().message)
+        assertEquals("登录状态已失效，请重新登录", AuthFailure.SessionRevoked().message)
     }
 
     @Test
@@ -187,5 +192,62 @@ class AuthHttpDecisionTest {
         assertEquals("密码错误", mapAuthFailure(10002, null))
         assertEquals("验证码错误或已失效", mapAuthFailure(null, "验证码已失效"))
         assertEquals("该邮箱已注册", mapAuthFailure(null, "用户已存在"))
+    }
+
+    // ---- P0/P1 认证加固新增码（Go common.go 10025–10028） ----
+
+    @Test
+    fun token_revoked_code_forces_logout_without_refresh() {
+        assertEquals(
+            AuthHttpDecision.ForceLogout,
+            classifyAuthHttp(code = AuthBizCode.TOKEN_REVOKED),
+        )
+        assertTrue(AuthBizCode.isSessionGone(AuthBizCode.TOKEN_REVOKED))
+        assertFalse(AuthBizCode.isTryRefresh(AuthBizCode.TOKEN_REVOKED))
+        assertEquals(
+            "登录状态已失效，请重新登录",
+            mapAuthFailure(code = AuthBizCode.TOKEN_REVOKED, message = null, statusCode = 401),
+        )
+    }
+
+    @Test
+    fun rate_limit_and_weak_password_copy() {
+        assertEquals(
+            "操作过于频繁，请稍后再试",
+            mapAuthFailure(code = AuthBizCode.RATE_LIMITED, message = null, statusCode = 429),
+        )
+        assertEquals(
+            "操作过于频繁，请稍后再试",
+            mapAuthFailure(code = null, message = null, statusCode = 429),
+        )
+        assertEquals(
+            "密码强度不足：至少 10 位，且需包含字母与数字或符号",
+            mapAuthFailure(code = AuthBizCode.WEAK_PASSWORD, message = null, statusCode = 400),
+        )
+        assertEquals(
+            "账号已锁定，请稍后再试",
+            mapAuthFailure(code = null, message = "账号已锁定，请稍后再试", statusCode = 403),
+        )
+    }
+
+    @Test
+    fun email_unverified_keeps_session() {
+        // 10027 是 403 语义：只提示验证邮箱，不能触发登出 / 刷新。
+        assertEquals(
+            AuthHttpDecision.Forbidden,
+            classifyAuthHttp(statusCode = 403, code = AuthBizCode.EMAIL_UNVERIFIED),
+        )
+        assertFalse(isAuthHttpHardFailure(statusCode = 403, code = AuthBizCode.EMAIL_UNVERIFIED))
+        assertEquals(
+            "请先完成邮箱验证",
+            mapAuthFailure(code = AuthBizCode.EMAIL_UNVERIFIED, message = null, statusCode = 403),
+        )
+    }
+
+    @Test
+    fun biz_code_predicates_cover_new_codes() {
+        assertTrue(AuthBizCode.isForceLogout(AuthBizCode.TOKEN_REVOKED))
+        assertFalse(AuthBizCode.isForceLogout(AuthBizCode.EMAIL_UNVERIFIED))
+        assertFalse(AuthBizCode.isTryRefresh(AuthBizCode.RATE_LIMITED))
     }
 }
