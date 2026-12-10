@@ -97,6 +97,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
+    # 蒲公英（Pgyer）分发：在仓库 Secrets 配置 PGYER_API_KEY 后，
+    # push / 手动触发构建会把 debug APK 上传并产出安装短链 + 二维码地址。
+    env:
+      PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -157,6 +162,34 @@ jobs:
           name: composeApp-debug-apk
           path: composeApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
+
+      # 上传到蒲公英：脚本自动挑选最新的 debug APK，产出安装短链与二维码地址，
+      # 并写入 Job Summary（GITHUB_STEP_SUMMARY）。
+      - name: Publish APK to Pgyer
+        id: pgyer
+        if: >-
+          success() &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          env.PGYER_API_KEY != ''
+        run: |
+          bash scripts/upload-pgyer.sh \
+            --desc "CI ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+
+      - name: Pgyer secret missing notice
+        if: >-
+          success() &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          env.PGYER_API_KEY == ''
+        run: echo "::warning::未配置 PGYER_API_KEY，跳过蒲公英分发。请在仓库 Settings → Secrets and variables → Actions 中添加。"
+
+      - name: Upload Pgyer result
+        if: steps.pgyer.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pgyer-result
+          path: dist/pgyer-result.json
+          if-no-files-found: ignore
           retention-days: 14
 
   # Android release：tag 或手动 release=true 时产出 signed APK/AAB + SHA256SUMS。

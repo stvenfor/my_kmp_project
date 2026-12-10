@@ -122,7 +122,7 @@ Always use the project wrappers (`./gradlew`), not a system Gradle.
 | OHOS x64 emulator | `publish*BinariesToHarmonyAppX64` — currently blocked by toolchain (Konan_cxa_demangle) |
 | Harmony in DevEco | Build/run `harmonyApp/` after publish (or use run script above) |
 
-GitHub Actions (`.github/workflows/ci.yml`): Android-only pipeline — `assembleDebug` + `testDebugUnitTest` with `-PandroidOnly=true` (skips iOS/OHOS target registration); uploads debug APK on `main` push; GitHub Release on `v*` tags. iOS/OHOS not on hosted runners.
+GitHub Actions (`.github/workflows/ci.yml`): Android-only pipeline — `assembleDebug` + `testDebugUnitTest` with `-PandroidOnly=true` (skips iOS/OHOS target registration); uploads debug APK on `main` push; GitHub Release on `v*` tags. iOS/OHOS not on hosted runners. 配置仓库 Secret `PGYER_API_KEY` 后，`main` push 与手动触发会调用 `scripts/upload-pgyer.sh` 把 debug APK 上传蒲公英，并在 Job Summary 输出安装短链与二维码地址（本机可直接 `PGYER_API_KEY=xxx ./scripts/upload-pgyer.sh --build`）。
 
 Optional: `-PharmonyAppPath=/absolute/path` overrides the Harmony output root (default: repo `harmonyApp/`).
 
