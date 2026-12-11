@@ -58,8 +58,10 @@ fun HomeRouteHost(
                     HomeSecondaryStore.selectLedger(item.id)
                     onNavigate(HomeRoutes.LedgerDetail)
                 },
+                onSearch = { onNavigate(HomeRoutes.LedgerSearch) },
             )
         }
+        HomeRoutes.LedgerSearch -> TransactionSearchScreen(onBack = onBack)
         HomeRoutes.LedgerDetail -> {
             LaunchedEffect(Unit) { content.refreshLedger() }
             val entries = content.ledgerEntries()

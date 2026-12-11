@@ -29,6 +29,9 @@ public object HomeRoutes {
     const val UsedCarCreate = "/home/used_car/create"
     const val Ledger = "/home/ledger"
     const val LedgerDetail = "/home/ledger/detail"
+
+    /** 账本交易全文搜索（`GET /api/v1/search/transactions`）。 */
+    const val LedgerSearch = "/home/ledger/search"
     const val DataAnalytics = "/home/data_analytics"
     const val DataAnalyticsDetail = "/home/data_analytics/detail"
     const val TodoPartner = "/home/todo/partner-pending"

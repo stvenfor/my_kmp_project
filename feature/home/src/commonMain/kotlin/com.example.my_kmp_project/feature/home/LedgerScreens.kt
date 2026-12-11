@@ -50,6 +50,7 @@ fun LedgerListScreen(
     items: List<LedgerTransaction>,
     onBack: () -> Unit,
     onItem: (LedgerTransaction) -> Unit,
+    onSearch: (() -> Unit)? = null,
 ) {
     ReportMainTabRoot(isRoot = false)
     Column(
@@ -61,6 +62,18 @@ fun LedgerListScreen(
             title = "收支",
             onBack = onBack,
             containerColor = DemoColors.Background,
+            actions = {
+                if (onSearch != null) {
+                    Text(
+                        text = "搜索",
+                        color = DemoColors.Accent,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .clickable(onClick = onSearch)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            },
         )
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
