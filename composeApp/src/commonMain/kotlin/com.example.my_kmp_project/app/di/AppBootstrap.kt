@@ -30,9 +30,16 @@ internal object AppBootstrap {
 
     fun start(): AppGraph = start(wire = true)
 
-    fun sessionReady(): SessionGraph = attachSessionIfNeeded(ensureGraph())
+    fun sessionReady(): SessionGraph {
+        val current = ensureGraph()
+        val session = attachSessionIfNeeded(current)
+        // 登录后才具备取 IM token 的前提；失败只记日志，不影响首屏。
+        ImAutoLogin.install(current)
+        return session
+    }
 
     fun logout() {
+        ImAutoLogin.logout(graph)
         graph?.detachSession()
         AuthSessionState.clearLocal()
     }
@@ -72,8 +79,11 @@ internal object AppBootstrap {
         CrossFeatureScreens.install(AppCrossFeatureScreens)
         // 3) realtime 首连闸门：只把首连丢进后台协程，不阻塞冷启动。
         RealtimeRuntime.install(current.realtime)
-        // 4) 冷启动已恢复登录态：直接建立会话作用域。
-        if (AuthSessionState.isLoggedIn) attachSessionIfNeeded(current)
+        // 4) 冷启动已恢复登录态：直接建立会话作用域，并补一次 IM 登录。
+        if (AuthSessionState.isLoggedIn) {
+            attachSessionIfNeeded(current)
+            ImAutoLogin.install(current)
+        }
     }
 
     private fun ensureGraph(): AppGraph = graph ?: start()

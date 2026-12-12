@@ -47,6 +47,10 @@ composemediaplayer = "0.8.3"
 camerax = "1.4.2"
 mlkit-barcode = "17.3.0"
 
+# 融云 IMLib（Android 官方 SDK）。Maven Central 有 cn.rongcloud.sdk:im_lib，
+# 不需要额外仓库；iOS 走 CocoaPods、OHOS 无产物 → 仅 androidMain 消费。
+rongImlib = "5.48.1"
+
 # 数据分析 gRPC（仅 androidMain；不依赖 protoc 代码生成）
 grpc = "1.62.2"
 protobuf-javalite = "3.25.5"
@@ -112,6 +116,9 @@ androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.r
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkit-barcode" }
+
+# ----- 融云 IMLib（仅 androidMain；iOS/OHOS 无同坐标产物）-----
+rong-imlib = { module = "cn.rongcloud.sdk:im_lib", version.ref = "rongImlib" }
 
 # ----- gRPC（数据分析，仅 androidMain）-----
 grpc-okhttp = { module = "io.grpc:grpc-okhttp", version.ref = "grpc" }

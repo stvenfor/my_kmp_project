@@ -50,6 +50,10 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        androidMain.dependencies {
+            // 融云 IMLib（M11 真 SDK）：只有 Android 有同坐标产物，iOS/OHOS 仍走 Stub。
+            implementation(libs.rong.imlib)
+        }
         if (!androidOnly) {
             val iosMain = maybeCreate("iosMain").apply {
                 dependsOn(commonMain.get())
@@ -71,6 +75,17 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
+        // 融云 AppKey 走构建期注入（对齐 Flutter 的 --dart-define=RONG_APP_KEY）：
+        //   ./gradlew :composeApp:installDebug -ProngAppKey=xxxx
+        // 不写进源码，避免多环境（测试/生产 AppKey 不同）时误用。
+        buildConfigField(
+            "String",
+            "RONG_APP_KEY",
+            "\"${providers.gradleProperty("rongAppKey").orElse("").get()}\"",
+        )
+    }
+    buildFeatures {
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
