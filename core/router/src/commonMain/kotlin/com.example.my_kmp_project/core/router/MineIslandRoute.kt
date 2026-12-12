@@ -6,6 +6,7 @@ package com.example.my_kmp_project.core.router
  */
 enum class MineIslandRoute {
     Settings,
+    BluetoothDebug,
     Personalized,
     About,
     Membership,
@@ -19,6 +20,7 @@ enum class MineIslandRoute {
 
     fun toPath(): String = when (this) {
         Settings -> MineRoutes.Settings
+        BluetoothDebug -> MineRoutes.BluetoothDemo
         Personalized -> MineRoutes.PersonalizedSettings
         About -> "/mine/about"
         Membership -> MineRoutes.Membership
@@ -33,6 +35,7 @@ enum class MineIslandRoute {
     companion object {
         fun fromHostKey(key: String): MineIslandRoute = when (key.lowercase()) {
             "personalized" -> Personalized
+            "bluetooth", "bluetooth_debug", "bluetooth_demo" -> BluetoothDebug
             "about" -> About
             "membership" -> Membership
             "profile" -> Profile
@@ -48,6 +51,7 @@ enum class MineIslandRoute {
             val p = MineRoutes.canonicalize(path)
             return when {
                 p == MineRoutes.Settings || p == MineRoutes.SettingsLegacy -> Settings
+                p == MineRoutes.BluetoothDemo -> BluetoothDebug
                 p == MineRoutes.PersonalizedSettings -> Personalized
                 p == "/mine/about" -> About
                 p == MineRoutes.Membership -> Membership

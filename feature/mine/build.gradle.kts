@@ -15,6 +15,8 @@ kotlin {
             api(projects.core.router)
             api(projects.core.network)
             api(projects.component)
+            // BLE 调试页（/settings/bluetooth_demo）：协议/会话层全在 core:ble，页面只做展示。
+            api(projects.core.ble)
             // core.network 对 serialization 是 implementation，不向下游传递，本模块直接
             // import kotlinx.serialization.*，必须自备。
             implementation(libs.kotlinx.serialization.json)

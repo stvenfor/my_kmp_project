@@ -102,6 +102,8 @@ public object MineRoutes {
     const val Poster = "/mine/poster"
     const val Settings = "/settings"
     const val SettingsLegacy = "/mine/settings"
+    /** Flutter RoutePath.bluetoothDemo —— BLE 扫描/连接/收发调试页。 */
+    const val BluetoothDemo = "/settings/bluetooth_demo"
     const val DealInvoiceDemo = "/settings/deal_invoice_demo"
     const val DealInvoiceUpload = "/settings/deal_invoice/upload"
     const val PersonalizedSettings = "/mine/personalized_settings"
@@ -130,6 +132,7 @@ public object MineRoutes {
         "设置" -> Settings
         "设置页" -> Settings
         "/mine/settings" -> Settings
+        "蓝牙", "蓝牙连接示例", "蓝牙调试" -> BluetoothDemo
         "新车成交" -> DealInvoiceDemo
         // Flutter MineController: these are toast-only — do NOT open Invite/fake screens.
         "意见反馈", "帮助中心" -> null

@@ -85,7 +85,9 @@ fun MineRouteHost(
         route == MineRoutes.Poster -> PosterScreen(onBack = onBack)
         route == MineRoutes.Settings || route == MineRoutes.SettingsLegacy -> MineSettingsScreen(
             onBack = onBack,
+            onOpenBluetoothDemo = { onNavigate(MineRoutes.BluetoothDemo) },
         )
+        route == MineRoutes.BluetoothDemo -> MineBluetoothDebugScreen(onBack = onBack)
         route == MineRoutes.PersonalizedSettings -> MinePersonalizedSettingsScreen(
             onBack = onBack,
             snackbar = { showPlatformToast(it) },

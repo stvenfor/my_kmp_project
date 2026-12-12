@@ -37,6 +37,7 @@ import com.example.my_kmp_project.core.platform.showPlatformToast
 @Composable
 fun MineSettingsScreen(
     onBack: () -> Unit,
+    onOpenBluetoothDemo: () -> Unit = {},
 ) {
     MinePrefsStore.version
     val darkMode = MinePrefsStore.darkMode
@@ -233,10 +234,7 @@ fun MineSettingsScreen(
                 MineNavRow(
                     title = "蓝牙连接示例",
                     subtitle = "BLE 扫描、连接、服务发现",
-                    onClick = {
-                        // Flutter RoutePath.bluetoothDemo — KMP: platform-gap n/a-out-of-scope
-                        showPlatformToast("蓝牙示例暂未接入")
-                    },
+                    onClick = { onOpenBluetoothDemo() },
                 )
             }
         }
