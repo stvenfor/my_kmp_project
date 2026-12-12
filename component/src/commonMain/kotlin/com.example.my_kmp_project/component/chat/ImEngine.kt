@@ -29,7 +29,27 @@ public interface ImEngine {
     fun recallMessage(conversationId: String, messageId: String): Boolean
     fun observe(listener: () -> Unit): () -> Unit
     fun filterConversations(query: String): List<ImConversation>
+
+    /**
+     * 触发一次会话列表刷新（SDK 是异步回调，拉完通过 [observe] 通知 UI）。
+     * 非 SDK 实现可以空跑。
+     */
+    fun refresh() = Unit
+
+    /** 拉取指定会话的历史消息（同样异步回填缓存 + [observe] 通知）。 */
+    fun loadMessages(conversationId: String) = Unit
+
+    /** 底层 SDK 是否已建立连接；UI 用它区分「暂无会话」与「未连接」。 */
+    fun isConnected(): Boolean = false
 }
+
+/**
+ * 平台 IM 引擎工厂。
+ *
+ * - Android：融云 IMLib 实现（[RongCloudImEngine]），需先由 [ChatPort] 完成 init/connect；
+ * - iOS / OHOS：暂无 SDK 产物 → null，UI 继续显示「需融云 SDK」。
+ */
+public expect fun createImEngine(): ImEngine?
 
 public enum class ImMessageType { Text, Image, Voice, Custom, Time, System }
 

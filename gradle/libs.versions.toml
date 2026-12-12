@@ -49,7 +49,7 @@ mlkit-barcode = "17.3.0"
 
 # 融云 IMLib（Android 官方 SDK）。Maven Central 有 cn.rongcloud.sdk:im_lib，
 # 不需要额外仓库；iOS 走 CocoaPods、OHOS 无产物 → 仅 androidMain 消费。
-rongImlib = "5.48.1"
+rongImlib = "5.44.2"
 
 # 数据分析 gRPC（仅 androidMain；不依赖 protoc 代码生成）
 grpc = "1.62.2"
