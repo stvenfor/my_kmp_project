@@ -7,9 +7,9 @@ android-targetSdk = "36"
 
 # AndroidX
 androidx-activity = "1.9.2"
-androidx-core = "1.15.0"
+androidx-core = "1.20.0"
 androidx-lifecycle = "2.9.6"
-androidx-splashscreen = "1.0.1"
+androidx-splashscreen = "1.2.0"
 # Media3: ExoPlayer 音频 + MediaSessionService（后台/锁屏播放）
 media3 = "1.5.1"
 
